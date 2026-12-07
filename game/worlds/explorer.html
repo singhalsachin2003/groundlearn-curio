@@ -16,7 +16,9 @@ button:focus-visible{outline:4px solid #6f9bff;outline-offset:3px}
 #say{height:60px;min-width:60px;padding:0 18px;border-radius:30px;background:linear-gradient(#fffdf6,#f3e8cf);font-size:28px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 0 rgba(0,0,0,.45)}
 #vbtns{display:flex;gap:8px;align-items:center}
 #mute{width:60px;height:60px;border-radius:50%;background:linear-gradient(#fffdf6,#f3e8cf);font-size:28px;box-shadow:0 4px 0 rgba(0,0,0,.45)}
-#mute.off{background:#cfc7b4;opacity:.8}
+#mute.off{background:#cfc7b4}
+/* Curio app: the voice switch says what it does, so it is not mistaken for a second Listen button. */
+#mute{position:relative}#mute::after{content:attr(data-lbl);position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);font:700 11px/1 var(--font,system-ui);color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 #say span{font-size:16px;font-weight:800;color:var(--ink)}
 #goal{margin:6px 0 0;display:flex;align-items:center;gap:12px;background:linear-gradient(#fffdf6,#f6ecd6);border:3px solid #fff;color:var(--ink);border-radius:20px;padding:10px 18px;font-weight:700;font-size:clamp(20px,5.2vw,28px);box-shadow:0 4px 0 rgba(0,0,0,.45);max-width:560px;box-sizing:border-box}
 #goal b{font-size:clamp(34px,9vw,48px);line-height:1}
@@ -48,7 +50,7 @@ body.nightbg{background:radial-gradient(120% 90% at 50% 0%,#0b0f24 0%,#04060f 70
 .plank .side{position:absolute;bottom:14px;display:flex;flex-wrap:wrap;justify-content:center;width:44%;font-size:clamp(28px,9vw,40px);line-height:1}
 .plank .side.l{left:2%}.plank .side.r{right:2%}
 .fulcrum{font-size:44px;line-height:1;margin-top:-8px}
-.pan{min-height:92px;width:44%;border-bottom:8px solid #c98b4a;display:flex;flex-wrap:wrap;gap:2px;justify-content:center;align-content:flex-end;font-size:clamp(26px,8vw,36px);line-height:1;padding-bottom:4px}
+.pan{min-height:92px;width:92%;margin:0 auto;border-bottom:8px solid #c98b4a;display:flex;flex-wrap:wrap;gap:2px;justify-content:center;align-content:flex-end;font-size:clamp(22px,6.5vw,34px);line-height:1;padding-bottom:4px}
 .num{font-size:clamp(30px,9vw,46px);font-weight:800}
 .wire{display:flex;align-items:center;gap:2px;font-size:clamp(40px,12vw,60px)}
 .gap{width:clamp(70px,20vw,96px);height:clamp(70px,20vw,96px);border:4px dashed rgba(255,255,255,.55);border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:clamp(40px,12vw,56px)}
@@ -59,6 +61,7 @@ body.nightbg{background:radial-gradient(120% 90% at 50% 0%,#0b0f24 0%,#04060f 70
 #win .st{font-size:70px;line-height:1}
 #win p{font-size:26px;font-weight:800;margin:8px 0 14px}
 #win button{background:var(--mint);color:#fff;font-size:34px;border-radius:999px;width:96px;height:72px;box-shadow:0 5px 0 rgba(0,0,0,.4)}
+#win #whome{background:#ffb423;margin-right:10px}
 .conf{position:fixed;top:-40px;font-size:28px;z-index:10;pointer-events:none;animation:fall 1.8s ease-in forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(540deg);opacity:.8}}
 @media (prefers-reduced-motion:reduce){.conf{display:none}.pop,.shake{animation:none}}
@@ -72,26 +75,29 @@ body.nightbg{background:radial-gradient(120% 90% at 50% 0%,#0b0f24 0%,#04060f 70
 .tank::after{content:"";position:absolute;left:0;right:0;top:24%;height:8px;background:rgba(255,255,255,.75);border-radius:50%}
 .tank .thing{position:absolute;left:50%;top:-4%;transform:translateX(-50%);font-size:clamp(54px,17vw,78px);line-height:1;transition:top 1.1s cubic-bezier(.4,1.3,.5,1)}
 .tank .thing.fl{top:9%}.tank .thing.sk{top:66%;transition-timing-function:ease-in}
-.crowd{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:330px;font-size:clamp(40px,12vw,58px);line-height:1.1}
+.crowd{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:min(330px,100%);box-sizing:border-box;padding:0 6px;font-size:clamp(34px,10vw,58px);line-height:1.1}
 .crowd span{animation:pop .4s both}
 .big.glow{animation:hglow 1s ease-in-out infinite;border-color:#ffd23f}
 @keyframes hglow{0%,100%{box-shadow:0 0 0 0 rgba(255,210,63,.9),0 6px 0 rgba(0,0,0,.4)}50%{box-shadow:0 0 0 12px rgba(255,210,63,0),0 6px 0 rgba(0,0,0,.4);transform:scale(1.07)}}
 </style>
 
 <div id="app">
-  <div id="top"><div id="dots" aria-hidden="true"></div><div id="vbtns"><button id="say" aria-label="Listen again">🔊<span id="sayT"></span></button><button id="mute" aria-label="Voice on or off" aria-pressed="false">🔊</button></div></div>
+  <div id="top"><div id="dots" aria-hidden="true"></div><div id="vbtns"><button id="say" aria-label="Listen again">🔁<span id="sayT"></span></button><button id="mute" aria-label="Voice on or off" aria-pressed="false">🔊</button></div></div>
   <div id="goal"><b id="gi"></b><span id="gt"></span></div>
   <div id="scene"></div>
   <div id="tray"></div>
 </div>
-<div id="win" hidden><div class="card"><div class="st" id="wst">🌟</div><p id="wtx"></p><button id="wgo" aria-label="Next">▶</button></div></div>
+<div id="win" hidden><div class="card"><div class="st" id="wst">🌟</div><p id="wtx"></p><button id="whome" aria-label="Back to the island" hidden>🏝️</button> <button id="wgo" aria-label="Next">▶</button></div></div>
 
 <script>
 (function () {
 'use strict';
 var par = window.parent || window, CUR = window.curio || null;
 /* Curio app: the free version asks the island before a level starts or a discovery is kept (see app.ts levelOpen / findOpen). */
-function lvGate(lab, i) { var c = window.curio; return c && c.levelOpen ? c.levelOpen(lab, i) : i; }
+/* Curio app: free-version level lock. The first level a lab opens on is moved to the last free level; after that a locked
+   level returns -1 and the caller stays on the level it is on (the lock sheet explains), instead of reloading it. */
+var LV_BOOT = {};
+function lvGate(lab, i) { var c = window.curio, r = c && c.levelOpen ? c.levelOpen(lab, i) : i, booted = LV_BOOT[lab]; LV_BOOT[lab] = 1; return r !== i && booted ? -1 : r; }
 function findGate(lab, have) { var c = window.curio; return !(c && c.findOpen) || c.findOpen(lab, have); }
 
 var HI = par && par.curioLang === 'hi';
@@ -126,6 +132,7 @@ var voice = null, voiceOn = save.voice !== false;
 function setVoice(on) {
   voiceOn = on; save.voice = on; persist(); $('mute').textContent = on ? '🔊' : '🔇'; $('mute').classList.toggle('off', !on); $('mute').setAttribute('aria-pressed', on ? 'false' : 'true');
   $('mute').setAttribute('aria-label', on ? 'Mute the voice' : 'Turn the voice on');
+  $('mute').setAttribute('data-lbl', on ? (HI ? 'आवाज़ बंद करो' : 'Mute') : (HI ? 'आवाज़ बंद' : 'Voice off'));
   if (!on) { try { if (voice) { voice.pause(); voice = null; } speechSynthesis.cancel(); } catch (e) {} }
   try { if (par && par.curioSetVoice) par.curioSetVoice(on); } catch (e) {}
 }
@@ -301,6 +308,10 @@ function win(msg) {
   $('wtx').textContent = all ? T(['All done! You are a star!', 'सब पूरा! तुम सितारे हो!']) : T(msg || ['Well done!', 'शाबाश!']);
   say(all ? ['All done! You are a star!', 'सब पूरा! तुम सितारे हो!'] : (msg || ['Well done!', 'शाबाश!']));
   $('win').hidden = false;
+  /* Curio app: when every round is done, say so and offer the island (🏝️) or a replay (▶), instead of quietly starting an old round. */
+  var home = window.curio && window.curio.home, finishedAll = firstOpen() < 0;
+  $('whome').hidden = !(finishedAll && home); $('whome').onclick = function () { $('win').hidden = true; home(); };
+  $('wgo').setAttribute('aria-label', finishedAll ? (HI ? 'फिर से खेलो' : 'Play again') : (HI ? 'आगे' : 'Next')); $('wgo').textContent = finishedAll ? '↻' : '▶';
   $('wgo').onclick = function () { $('win').hidden = true; var nx = firstOpen(); if (nx < 0) nx = replayNext(); start(nx); };
   $('wgo').focus();
 }
@@ -312,10 +323,11 @@ function mixTray() { if (FIXED_TRAY[tab] || window.__noShuffle) return; var t = 
 /* Curio app: a gentle hint. After two wrong tries, or 20 seconds without a tap, the right choice glows. Nothing is taken away for using it. */
 var hinter = null, misses = 0, idleT = 0;
 function glow() { if (busy || !hinter) return; hinter().forEach(function (q) { var el = q && document.querySelector(q); if (el && !el.classList.contains('used')) el.classList.add('glow'); }); }
-function idle() { clearTimeout(idleT); idleT = setTimeout(glow, 20000); }
+/* Curio app: the glow comes sooner (8 s idle; 3.5 s on a lab's very first round) so a child who does not know what to tap is shown. */
+function idle(ms) { clearTimeout(idleT); idleT = setTimeout(glow, ms || 8000); }
 (function () { var no = sfx.no; sfx.no = function () { no.apply(sfx, arguments); misses++; idle(); if (misses >= 2) setTimeout(glow, 1500); }; })();
-document.addEventListener('pointerdown', idle, true);
-function start(i) { i = lvGate(tab, i); cur = i; busy = false; hinter = null; misses = 0; dots(); $('scene').innerHTML = ''; $('tray').innerHTML = ''; G.run(i); mixTray(); idle(); }
+document.addEventListener('pointerdown', function () { idle(); }, true);
+function start(i) { i = lvGate(tab, i); if (i < 0) return; cur = i; busy = false; hinter = null; misses = 0; dots(); $('scene').innerHTML = ''; $('tray').innerHTML = ''; G.run(i); mixTray(); idle(Object.keys(done).length ? 8000 : 3500); }
 
 function runFizz(i) {
   var r = FIZZ[i], sel = [];
@@ -352,6 +364,7 @@ function runSeesaw(i) {
   function add(k) { if (busy || R.length >= 8) return; R.push(k); sfx.pop(); draw(); }
   document.querySelectorAll('.big').forEach(function (b) { b.onclick = function () { add(b.dataset.k); }; });
   solver = function () { var need = lw, ks = Object.keys(WT).sort(function (a, b) { return WT[b][1] - WT[a][1]; }); ks.forEach(function (k) { while (need >= WT[k][1]) { add(k); need -= WT[k][1]; } }); };
+  hinter = function () { var need = lw - R.reduce(function (s, k) { return s + WT[k][1]; }, 0); if (need <= 0) return ['#rs span']; var ks = Object.keys(WT).sort(function (a, b) { return WT[b][1] - WT[a][1]; }); for (var q = 0; q < ks.length; q++) if (WT[ks[q]][1] <= need) return ['[data-k="' + ks[q] + '"]']; return []; };
   draw();
 }
 
@@ -438,6 +451,7 @@ function runShare(i) {
   }
   draw();
   solver = function () { var j = 0; while (left > 0) { give(j % F); j++; } };
+  hinter = function () { var lo = 0; got.forEach(function (g, j) { if (g < got[lo]) lo = j; }); return ['.plate[data-f="' + lo + '"]']; };
 }
 
 function runClock(i) {

@@ -23,6 +23,8 @@ export interface Profile {
   created: number;
   /** Today's Curio of the day (see daily.ts). */
   daily?: { day: string; lab: string; done: boolean };
+  /** Recent Curio-of-the-day labs, oldest first, so new days pick something else. */
+  dailyPast?: string[];
   /** Labs whose worked example the player has already seen. */
   ex?: string[];
   /** Daily treasure chest: the day it was last opened and how many have been opened. */
@@ -127,7 +129,7 @@ export function resetProgress(p: Profile) {
   (['colour', 'inventor', 'tinkerer', 'explorer', 'inventor2'] as WorldId[]).forEach(w => writeRaw(slotKey(p.id, w), null));
   p.coins = 0; p.levels = {}; p.disc = []; p.hearts = RULES.maxHearts; p.heartTs = Date.now(); p.adDay = ''; p.adCount = 0;
   delete (p as { badges?: unknown }).badges; delete (p as { stickers?: unknown }).stickers;
-  delete (p as { daily?: unknown }).daily; delete (p as { ex?: unknown }).ex; delete p.grown; delete p.wearOwn; delete p.wear; delete p.mystWeek;
+  delete (p as { daily?: unknown }).daily; delete p.dailyPast; delete (p as { ex?: unknown }).ex; delete p.grown; delete p.wearOwn; delete p.wear; delete p.mystWeek;
   saveShell();
 }
 export function removeProfile(id: string) {

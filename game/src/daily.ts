@@ -6,6 +6,7 @@ import { readSlot, saveShell, addCoins, RULES, type Profile } from './state';
 import type { ZoneId } from './island';
 
 export interface Daily { day: string; lab: string; done: boolean }
+type WithDaily = Profile & { daily?: Daily; dailyPast?: string[] };
 
 const WHO: Record<ZoneId, { icon: string; en: string; hi: string }> = {
   studio: { icon: '🎨', en: 'Kesar the painter', hi: 'केसर, चित्रकार' },
@@ -76,7 +77,10 @@ const ASK: Record<string, { en: string; hi: string }> = {
   cell: { en: 'Can you finish a new cell or germ puzzle?', hi: 'क्या तुम कोशिका या जीवाणु की नई पहेली पूरी कर सकते हो?' },
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
+/** The player's own calendar day (not UTC), so the ask changes at their midnight. */
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** How many recent asks to avoid repeating. */
+const MEMORY = 7;
 function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
 export function labsFor(band: Band): Lab[] {
@@ -85,17 +89,24 @@ export function labsFor(band: Band): Lab[] {
 }
 
 /** Today's ask for this player, chosen once per day from labs they have not finished. */
-export function dailyFor(p: Profile & { daily?: Daily }): Daily | null {
+export function dailyFor(p: WithDaily): Daily | null {
   const d = today();
   if (p.daily && p.daily.day === d && LABS.some(l => l.id === p.daily!.lab)) return p.daily;
   const open = labsFor(p.band).filter(l => labProgress(l, readSlot(p.id, l.world)) < l.progress.total);
   if (!open.length) return null;
-  p.daily = { day: d, lab: open[hash(d + p.id) % open.length].id, done: false }; saveShell();
+  // Remember the last few asks and skip them, so the same lab does not come back day after day
+  // (a band can have as few as a dozen open labs, and a plain hash repeated them often).
+  const past = (p.dailyPast ||= []);
+  if (p.daily) { const at = past.indexOf(p.daily.lab); if (at >= 0) past.splice(at, 1); past.push(p.daily.lab); }
+  while (past.length > MEMORY) past.shift();
+  const avoid = new Set(past.slice(-Math.min(MEMORY, open.length - 1)));
+  const fresh = open.filter(l => !avoid.has(l.id)), pool = fresh.length ? fresh : open;
+  p.daily = { day: d, lab: pool[hash(d + p.id) % pool.length].id, done: false }; saveShell();
   return p.daily;
 }
 
 /** Called with the labs where the player just made progress. Returns true if today's ask is now done. */
-export function dailyProgress(p: Profile & { daily?: Daily }, labs: Set<string>): boolean {
+export function dailyProgress(p: WithDaily, labs: Set<string>): boolean {
   const dl = p.daily; if (!dl || dl.done || dl.day !== today() || !labs.has(dl.lab)) return false;
   dl.done = true; addCoins(p, RULES.coins.daily); return true;
 }

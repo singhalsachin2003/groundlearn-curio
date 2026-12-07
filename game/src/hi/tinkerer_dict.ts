@@ -183,6 +183,7 @@ export const HI_TK: Record<string, string> = {
  "Start with Oxygen, then add Hydrogen until no hand is left reaching.": "ऑक्सीजन से शुरू करो, फिर तब तक हाइड्रोजन जोड़ो जब तक कोई हाथ ख़ाली न रहे।",
  "Start with the Nitrogen. It needs one hydrogen for each of its hands.": "नाइट्रोजन से शुरू करो। उसके हर हाथ के लिए एक हाइड्रोजन चाहिए।",
  "Stay here": "यहीं रहो",
+ "🏝️ Back to the island": "🏝️ द्वीप पर वापस",
  "Still purple.": "फिर भी बैंगनी।",
  "Straight down": "सीधे नीचे",
  "Straight lines": "सीधी रेखाओं में",

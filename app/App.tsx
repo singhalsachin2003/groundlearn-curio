@@ -5,6 +5,7 @@ import { BackHandler, Linking, Platform, ScrollView, Share, StyleSheet, Text, Vi
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { StatusBar } from 'expo-status-bar';
+import Constants from 'expo-constants';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as NavigationBar from 'expo-navigation-bar';
 import { WebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
@@ -31,7 +32,8 @@ const GameView = WebView as unknown as ComponentType<WebViewProps & { ref?: Ref<
 const SAVE_KEY = 'curio-save-v1';
 const ADFREE_KEY = 'curio-adfree-v1';
 const BASE_URL = 'https://curio.groundlearn.app/';
-const OPEN_OK = /^https:\/\/(www\.)?groundlearn\.com\//; // only our own pages, and only from Parent Corner
+// Only our own pages and the support email (Parent Corner's "Report a problem"), and only from Parent Corner.
+const OPEN_OK = /^(https:\/\/(www\.)?groundlearn\.com\/|mailto:support@groundlearn\.com\?)/;
 
 type FromGame =
   | { t: 'ready' } | { t: 'save'; data: Record<string, string> } | { t: 'interstitial' } | { t: 'banner'; mode: 'off' | 'space' | 'ad' } | { t: 'rewarded'; id: number }
@@ -77,6 +79,12 @@ export default function Root() {
 function App() {
   const web = useRef<WebViewHandle>(null);
   const [boot, setBoot] = useState<string | null>(null);
+  // The newest save the game has sent. If the page process dies (low memory, often around a full-screen ad) the page is
+  // rebuilt from this, not from the save read at launch, which would undo every level finished since the app opened.
+  const latestSave = useRef('{}');
+  const [gen, setGen] = useState(0);
+  const bootScript = (save: string) => `window.__CURIO_SAVE = ${save}; window.__CURIO_PLATFORM = '${Platform.OS}'; window.__CURIO_ADS = ${!!ads()?.available}; window.__CURIO_LOCKS = ${CONFIG.locked}; window.__CURIO_VERSION = ${JSON.stringify(Constants.expoConfig?.version || '')}; true;`;
+  const restartGame = useCallback(() => { setBoot(bootScript(latestSave.current)); setGen(g => g + 1); }, []);
   const adFree = useRef(false);
   const [banner, setBanner] = useState<'off' | 'space' | 'ad'>('off');
   const [adCover, setAdCover] = useState(false); // one ad at a time: no banner while an interstitial is up
@@ -94,8 +102,8 @@ function App() {
       adFree.current = af === '1';
       // The game also learns the platform (iOS has a lighter ad profile), whether this build can show ads at all,
       // and whether it is the free version with the whole-island unlock (iOS).
-      const adsOk = !!ads()?.available;
-      setBoot(`window.__CURIO_SAVE = ${save || '{}'}; window.__CURIO_PLATFORM = '${Platform.OS}'; window.__CURIO_ADS = ${adsOk}; window.__CURIO_LOCKS = ${CONFIG.locked}; true;`);
+      latestSave.current = save || '{}';
+      setBoot(bootScript(latestSave.current));
     })();
     try { NavigationBar.setVisibilityAsync('hidden').catch(() => {}); } catch (e) { reportError(e, 'Navigation bar'); }
     // Ads start a moment after launch so a problem there can never stop the app opening.
@@ -122,7 +130,7 @@ function App() {
         toGame({ t: 'adFree', value: adFree.current, price: price.current, was: wasPrice.current });
         try { billing()?.initPurchases(setAdFree, end => toGame({ t: 'trial', end })).catch(e => reportError(e, 'Purchases')); } catch (e) { reportError(e, 'Purchases'); }
         break;
-      case 'save': AsyncStorage.setItem(SAVE_KEY, JSON.stringify(m.data)).catch(() => {}); break;
+      case 'save': latestSave.current = JSON.stringify(m.data); AsyncStorage.setItem(SAVE_KEY, latestSave.current).catch(() => {}); break;
       case 'interstitial': if (!adFree.current) { setAdCover(true); if (!ads()?.showInterstitial(() => setAdCover(false))) setAdCover(false); } break;
       case 'banner': setBanner(adFree.current ? 'off' : m.mode); break;
       case 'rewarded': { const a = ads(); setAdCover(true); const ok = adFree.current || !a ? false : await a.showRewarded(); setAdCover(false); toGame({ t: 'rewarded', id: m.id, ok }); break; }
@@ -143,6 +151,7 @@ function App() {
       <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
         {boot && (
           <GameView
+            key={gen}
             ref={web}
             style={styles.root}
             originWhitelist={['*']}
@@ -158,7 +167,8 @@ function App() {
             textZoom={100}
             allowsBackForwardNavigationGestures={false}
             onShouldStartLoadWithRequest={r => r.url.startsWith(BASE_URL) || r.url.startsWith('about:')}
-            onRenderProcessGone={() => web.current?.reload()}
+            onRenderProcessGone={restartGame}
+            onContentProcessDidTerminate={restartGame}
           />
         )}
         {!boot && <View style={styles.root} />}
