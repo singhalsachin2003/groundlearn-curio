@@ -295,14 +295,14 @@ const T = {
   en:{ studio:'Colour Studio', age:'Age', paint:'Paint table', light:'Light wall', wash:'Wash bowl', journal:'Journal', keep:'Keep it!', newd:'New discovery!',
        again:'again!', full:'The bowl is full. Wash it to mix again.', tapPot:'Tap a paint pot', tapPot2:'Paint drops into the brass bowl.',
        tapTorch:'Tap a torch to switch it on', tapTorch2:'Shine coloured lights on the wall.', mix:'Your mix', lightsOn:'Lights on',
-       allDone:'You found every colour here! More workshops are coming.', goalDone:'Kesar says thank you! That is exactly the colour she needed.',
+       allDone:'You found all 16 colours! Tap Journal to see them, or mix just for fun.', paintDone:'Every paint colour found! Now tap Light wall to find {n} light colours.', lightDone:'Every light colour found! Now tap Paint table: {n} paint colours are still hiding.', goalDone:'Kesar says thank you! That is exactly the colour she needed.',
        jTitle:'Discovery Journal', paints:'Paint colours', lights:'Light colours', notyet:'Not yet', why:'Why it happens', science:'The science',
        washed:'Bowl washed. Ready for a new mix!', who:'Kesar the painter', whoL:'Light challenge', close:'Close', soundOn:'♪ On', soundOff:'♪ Off',
        red:'Red', green:'Green', blue:'Blue', ratio:'Ratio', foot:'Curio Island is a GroundLearn game. Prototype: the Colour Studio only.', kesar:'Kesar' },
   hi:{ studio:'रंगों की कार्यशाला', age:'उम्र', paint:'रंग की मेज़', light:'रोशनी की दीवार', wash:'कटोरा धोओ', journal:'डायरी', keep:'रख लो!', newd:'नई खोज!',
        again:'फिर से!', full:'कटोरा भर गया। धोकर फिर मिलाओ।', tapPot:'रंग के कुल्हड़ को छुओ', tapPot2:'रंग पीतल के कटोरे में गिरेगा।',
        tapTorch:'टॉर्च को छूकर जलाओ', tapTorch2:'दीवार पर रंगीन रोशनी डालो।', mix:'तुम्हारा मिश्रण', lightsOn:'जली हुई रोशनियाँ',
-       allDone:'तुमने यहाँ के सारे रंग खोज लिए! और कार्यशालाएँ जल्द आएँगी।', goalDone:'केसर कहती है धन्यवाद! उसे बिल्कुल यही रंग चाहिए था।',
+       allDone:'तुमने सारे 16 रंग खोज लिए! डायरी में देखो, या बस मज़े के लिए मिलाओ।', paintDone:'सारे रंग मिल गए! अब रोशनी की दीवार छुओ और {n} रोशनी वाले रंग खोजो।', lightDone:'सारी रोशनियाँ मिल गईं! अब रंग की मेज़ छुओ: {n} रंग अभी छिपे हैं।', goalDone:'केसर कहती है धन्यवाद! उसे बिल्कुल यही रंग चाहिए था।',
        jTitle:'खोज डायरी', paints:'रंग', lights:'रोशनियाँ', notyet:'अभी नहीं', why:'ऐसा क्यों होता है (English)', science:'विज्ञान (English)',
        washed:'कटोरा साफ़! नया रंग मिलाओ।', who:'केसर, चित्रकार', whoL:'रोशनी की चुनौती', close:'बंद करो', soundOn:'♪ चालू', soundOff:'♪ बंद',
        red:'लाल', green:'हरी', blue:'नीली', ratio:'अनुपात', foot:'Curio Island एक GroundLearn खेल है। प्रोटोटाइप: सिर्फ़ रंगों की कार्यशाला।', kesar:'केसर' }
@@ -581,7 +581,10 @@ function toggleTorch(k) {
   if (id && !S.found.has(id)) discover(id, new THREE.Vector3(0, 2.5, -2.9));
 }
 /* Curio app: the free version asks the island before a level starts or a discovery is kept (see app.ts levelOpen / findOpen). */
-function lvGate(lab, i) { var c = window.curio; return c && c.levelOpen ? c.levelOpen(lab, i) : i; }
+/* Curio app: free-version level lock. The first level a lab opens on is moved to the last free level; after that a locked
+   level returns -1 and the caller stays on the level it is on (the lock sheet explains), instead of reloading it. */
+var LV_BOOT = {};
+function lvGate(lab, i) { var c = window.curio, r = c && c.levelOpen ? c.levelOpen(lab, i) : i, booted = LV_BOOT[lab]; LV_BOOT[lab] = 1; return r !== i && booted ? -1 : r; }
 function findGate(lab, have) { var c = window.curio; return !(c && c.findOpen) || c.findOpen(lab, have); }
 function discover(id, pos) {
   if (!findGate('colour', S.found.size)) return;
@@ -604,7 +607,13 @@ function renderGoal() {
   const id = currentGoal(), el = $('goal'), sw = $('goalSw');
   $('goalWho').textContent = S.scene === 'paint' ? tx('who') : tx('whoL');
   el.classList.toggle('done', !id);
-  if (!id) { sw.style.background = '#ffab1f'; sw.textContent = '★'; $('goalText').textContent = tx('allDone'); return; }
+  if (!id) {
+    // This bench is done: point to the other bench while it still has colours to find (the Journal counts both).
+    const other = S.scene === 'paint' ? LIGHT_GOALS : PAINT_GOALS, left = other.filter(x => !S.found.has(x)).length;
+    sw.style.background = '#ffab1f'; sw.textContent = left ? '➜' : '★';
+    $('goalText').textContent = left ? tx(S.scene === 'paint' ? 'paintDone' : 'lightDone').replace('{n}', left) : tx('allDone');
+    el.classList.toggle('done', !left); return;
+  }
   const d = D[id];
   if (d.mystery) { sw.style.background = 'var(--soft)'; sw.textContent = '?'; }
   else if (d.kind === 'light') { sw.style.background = `radial-gradient(circle, ${swatchCSS(d)} 45%, #15132a 47%)`; sw.textContent = ''; }

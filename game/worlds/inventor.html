@@ -382,7 +382,11 @@ stage.appendChild(renderer.domElement);
 window.__curioDispose = () => { try { renderer.forceContextLoss(); renderer.dispose(); } catch (e) {} };
 const CURIO = window.curio || null;
 /* Curio app: the free version asks the island before a level starts or a discovery is kept (see app.ts levelOpen / findOpen). */
-function lvGate(lab, i) { var c = window.curio; return c && c.levelOpen ? c.levelOpen(lab, i) : i; }
+/* Curio app: free-version level lock. The first level a lab opens on is moved to the last free level; after that a locked
+   level returns -1 and the caller stays on the level it is on (the lock sheet explains), instead of reloading it. */
+var LV_BOOT = {};
+function goHome() { var c = window.curio; if (c && c.home) c.home(); }
+function lvGate(lab, i) { var c = window.curio, r = c && c.levelOpen ? c.levelOpen(lab, i) : i, booted = LV_BOOT[lab]; LV_BOOT[lab] = 1; return r !== i && booted ? -1 : r; }
 function findGate(lab, have) { var c = window.curio; return !(c && c.findOpen) || c.findOpen(lab, have); }
 // Tries: labs with no questions still have a goal. Each level gives a few free tries; each extra miss costs a heart.
 const TRIES = {};
@@ -1149,7 +1153,7 @@ games.react = (function () {
    GAME · GENE GARDEN (Mendel's peas)
    ===================================================================== */
 const GL = [
-  { setup: [['TT', 'PP', 'Pure-breeding tall'], ['tt', 'PP', 'Pure-breeding short']], text: 'Cross the pure tall plant with the pure short plant. What do the children look like?', hint: 'Tap both plants, then press a Cross button.', goal: 'cross:TTxtt' },
+  { setup: [['TT', 'PP', 'Pure-breeding tall'], ['tt', 'PP', 'Pure-breeding short']], text: 'Cross the tall plant (#1) with the short plant (#2): tap one, then the other, then press a Cross button at the bottom. What do the children look like?', hint: 'Tap both plants, then press a Cross button.', goal: 'cross:TTxtt' },
   { setup: [['Tt', 'PP', 'Tall child from experiment 1'], ['Tt', 'PP', 'Tall child from experiment 1']], text: 'Both plants are tall, but their parents were tall and short. Get a short plant back.', hint: 'Cross the two tall children. If no short plant appears, try again or grow more seeds.', goal: 'grow:tt' },
   { setup: [['Tt', 'PP', 'Tall hybrid'], ['Tt', 'PP', 'Tall hybrid']], text: 'Grow at least 16 seeds from these two hybrids in one cross. Is it close to 3 tall : 1 short?', hint: 'Select both plants and press Cross ×16.', goal: 'ratio:Tt' },
   { setup: [['??', 'PP', 'Mystery tall plant'], ['tt', 'PP', 'Pure-breeding short']], text: 'Is the mystery plant TT or Tt? Find out with a cross, then give your answer.', hint: 'Cross the mystery plant with the short plant. A short child means it was hiding a t.', goal: 'answer' },
@@ -1196,12 +1200,15 @@ games.genes = (function () {
   }
   function place(p, slot, grow) {
     p.slot = slot; p.mesh = build(p); p.mesh.position.copy(slotPos(slot)); scene.add(p.mesh);
-    p.tag = textSprite('#' + p.id, 0.3, p.start ? '#ffe7a8' : '#ffffff'); p.tag.position.copy(slotPos(slot)).add(new THREE.Vector3(0, p.top + 0.45, 0)); scene.add(p.tag);
+    // Curio app: the starting plants say what they are (bigger, so the tags are readable on a phone); children keep a short number.
+    const HW = window.curioTR ? { Tall: 'लंबा', Short: 'छोटा', Purple: 'बैंगनी', White: 'सफ़ेद', Mystery: 'रहस्य' } : null, w_ = k => HW ? HW[k] : k;
+    const word = !p.start ? '' : p.mystery ? w_('Mystery') : li < 4 ? w_(tall(p) ? 'Tall' : 'Short') : li === 4 ? w_(purple(p) ? 'Purple' : 'White') : '';
+    p.tag = textSprite('#' + p.id + (word ? ' ' + word : ''), p.start ? 0.55 : 0.3, p.start ? '#ffe7a8' : '#ffffff'); p.tag.position.copy(slotPos(slot)).add(new THREE.Vector3(0, p.top + 0.45 + (p.start && slot % 2 ? 0.6 : 0), 0)); scene.add(p.tag); // starting plants' tags are staggered so side-by-side labels never overlap
     if (grow && !reduce) { p.mesh.scale.setScalar(0.01); p.tag.visible = false; tween(500 + Math.random() * 300, k => p.mesh.scale.set(Math.max(0.01, k), Math.max(0.01, easeBack(k)), Math.max(0.01, k)), () => { p.tag.visible = true; }); }
   }
   function removePlant(p) { scene.remove(p.mesh); scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); plants.splice(plants.indexOf(p), 1); sel = sel.filter(x => x !== p); }
   function setLevel(i) {
-    i = lvGate('genes', i);
+    i = lvGate('genes', i); if (i < 0) return;
     li = clamp(i, 0, GL.length - 1); P.geneLevel = li; persist();
     [...plants].forEach(removePlant); sel = []; last = null; crossedMystery = false; uid = 0;
     mystery = Math.random() < 0.5 ? 'TT' : 'Tt';
@@ -1291,7 +1298,7 @@ games.genes = (function () {
     const c = cards[li]();
     setTimeout(() => P.tab === 'genes' && showCard({
       eyebrow: `Experiment ${li + 1} ${first ? 'complete' : 'done again'}`, title: c.title, body: c.body,
-      primary: lastLv ? { label: 'Done' } : { label: 'Next experiment', fn: () => setLevel(li + 1) }, secondary: lastLv ? null : { label: 'Keep growing' }
+      primary: lastLv ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next experiment', fn: () => setLevel(li + 1) }, secondary: { label: 'Keep growing' }
     }), reduce ? 0 : 900);
   }
   function renderUI() {
@@ -1390,7 +1397,7 @@ games.launch = (function () {
   const view = { w: 1, h: 1, top: 0, bottom: 0 };
 
   function setLevel(i) {
-    i = lvGate('launch', i);
+    i = lvGate('launch', i); if (i < 0) return;
     li = clamp(i, 0, LV.length - 1); lv = LV[li]; pl = PL[lv.planet]; P.launchLevel = li; persist(); resetTries('launch');
     scene.background.set(pl.sky); groundMat.color.set(pl.ground);
     const far = lv.zone ? lv.zone[1] : lv.tx;
@@ -1518,7 +1525,7 @@ games.launch = (function () {
     setTimeout(() => P.tab === 'launch' && showCard({
       eyebrow: `Level ${li + 1} complete`, title: `<span class="stars" style="font-size:40px">${starHTML(st)}</span>`, sub: `${shots} shot${shots > 1 ? 's' : ''} · ${fmt(spd)} m/s at ${ang}°`,
       body: `<div class="formula-box">${L.f}</div><p>${L.p}</p><p class="foot">Real balls slow down in air, so real shots land a little shorter.</p>`,
-      primary: last ? { label: 'Done' } : { label: 'Next level', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here' }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next level', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here' }
     }), reduce ? 0 : 650);
   }
   function mission() {
@@ -1631,7 +1638,7 @@ games.light = (function () {
   const Y = new THREE.Vector3(0, 1, 0);
   function clearWorld() { while (world.children.length) { const c = world.children.pop(); disposeTree(c); } }
   function setLevel(i) {
-    i = lvGate('light', i);
+    i = lvGate('light', i); if (i < 0) return;
     li = clamp(i, 0, LIGHT.length - 1); L = LIGHT[li]; P.lightLevel = li; persist(); resetTries('light');
     clearWorld(); angs = L.mirrors.map(m => m.a); mirrors = []; crystals = []; sel = L.mirrors.findIndex(m => !m.lock); moves = 0; solvedNow = false;
     // fewest 15° turns that solve it
@@ -1697,7 +1704,7 @@ games.light = (function () {
     setTimeout(() => P.tab === 'light' && solvedNow && showCard({
       eyebrow: `Puzzle ${li + 1} solved`, title: `<span class="stars" style="font-size:40px">${starHTML(st)}</span>`, sub: `${moves} turn${moves === 1 ? '' : 's'} · the fewest possible is ${par}`,
       body: `<div class="formula-box">${Ls.f}</div><p>${Ls.p}</p>`,
-      primary: last ? { label: 'Done' } : { label: 'Next puzzle', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here' }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next puzzle', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here' }
     }), reduce ? 0 : 700);
   }
   function renderUI() {
@@ -1799,7 +1806,7 @@ games.graph = (function () {
   }
   const onLine = ([x, y]) => Math.abs(m * x + c - y) < 1e-6;
   function setLevel(i) {
-    i = lvGate('graph', i);
+    i = lvGate('graph', i); if (i < 0) return;
     li = clamp(i, 0, GRAPH.length - 1); G = GRAPH[li]; P.graphLevel = li; persist(); resetTries('graph');
     gems.splice(0).forEach(g => { scene.remove(g); g.geometry.dispose(); g.material.dispose(); });
     while (tri.children.length) disposeTree(tri.children.pop());
@@ -1844,7 +1851,7 @@ games.graph = (function () {
     setTimeout(() => P.tab === 'graph' && solved && showCard({
       eyebrow: `Graph ${li + 1} solved`, title: eqLine(m, c), titleClass: 'formula', sub: `m = ${fmtN(m)}, c = ${fmtN(c)}`,
       body: `<div class="formula-box">${slope}</div><p>${ps[li]}</p><p class="foot">Lines like this describe anything that changes at a steady rate, like a taxi fare: a fixed starting charge (c) plus the same amount for every kilometre (m).</p>`,
-      primary: last ? { label: 'Done' } : { label: 'Next graph', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here' }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next graph', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here' }
     }), reduce ? 0 : 600);
   }
   function renderUI() {
@@ -1896,7 +1903,7 @@ const PART = {
 };
 const CELL_E = 1.5, CELL_R = 0.05, BULB_P0 = Math.pow(CELL_E / (3 + CELL_R), 2) * 3;
 const CIRC = [
-  { text: 'The circuit has a gap. Find something on the tray that lets the bulb light up.', hint: 'Electricity only flows through materials called conductors. Try each one.', goal: 'lit',
+  { text: 'The circuit has a gap. Pick something from the tray at the bottom of the screen, then tap the glowing gap. Which one lights the bulb?', hint: 'Electricity only flows through materials called conductors. Try each one.', goal: 'lit',
     nodes: [[0, 0], [3, 0], [3, 2], [0, 2]], edges: [{ a: 0, b: 1, slot: 1 }, { a: 1, b: 2, t: 'bulb' }, { a: 2, b: 3, t: 'wire' }, { a: 3, b: 0, t: 'cell' }], tray: { eraser: 1, stick: 1, clip: 1, coin: 1 } },
   { text: 'Add a switch, then use it to turn the bulb off and on.', hint: 'Place the switch in the gap, then tap it to flip it.', goal: 'switch',
     nodes: [[0, 0], [3, 0], [3, 2], [0, 2]], edges: [{ a: 0, b: 1, slot: 1 }, { a: 1, b: 2, t: 'bulb' }, { a: 2, b: 3, t: 'wire' }, { a: 3, b: 0, t: 'cell' }], tray: { switch: 1 } },
@@ -1955,7 +1962,7 @@ games.circuit = (function () {
   const np = i => new THREE.Vector3((L.nodes[i][0] - center.x) * S, 0.02, (L.nodes[i][1] - center.z) * S);
   const isSlot = k => !!L.edges[k].slot;
   function setLevel(i) {
-    i = lvGate('circuit', i);
+    i = lvGate('circuit', i); if (i < 0) return;
     li = clamp(i, 0, CIRC.length - 1); L = CIRC[li]; P.circLevel = li; persist(); resetTries('circuit');
     const xs = L.nodes.map(n => n[0]), zs = L.nodes.map(n => n[1]);
     center.set((Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...zs) + Math.max(...zs)) / 2);
@@ -2068,7 +2075,7 @@ games.circuit = (function () {
       () => ({ t: 'Short circuit', f: `<div class="big">Before: ${f2(15)} A through the wire</div>After: ${f2(sol.cellI)} A through the bulb`, p: 'Current takes the easiest path. A wire across the bulb let a huge current skip it, which heats wires and drains the cell. At home, a fuse or MCB switches the power off when this happens, to stop fires.' })
     ];
     const c = cards[li](), last = li >= CIRC.length - 1;
-    setTimeout(() => P.tab === 'circuit' && solved && showCard({ eyebrow: `Circuit ${li + 1} complete`, title: c.t, body: `<div class="formula-box">${c.f}</div><p>${c.p}</p><p class="foot">This board uses 1.5 V cells. Never experiment with mains electricity from a wall socket.</p>`, primary: last ? { label: 'Done' } : { label: 'Next circuit', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here' } }), reduce ? 0 : 700);
+    setTimeout(() => P.tab === 'circuit' && solved && showCard({ eyebrow: `Circuit ${li + 1} complete`, title: c.t, body: `<div class="formula-box">${c.f}</div><p>${c.p}</p><p class="foot">This board uses 1.5 V cells. Never experiment with mains electricity from a wall socket.</p>`, primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next circuit', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here' } }), reduce ? 0 : 700);
   }
   function renderUI() {
     const parts = [];
@@ -2280,7 +2287,7 @@ games.body = (function () {
   let mi = 0, M = BODY[0], at = 'vc', st = {}, path = [], mistakes = 0, busy = false, msg = '', won = false;
   const view = { w: 1, h: 1, top: 0, bottom: 0 };
   function setLevel(i) {
-    i = lvGate('body', i);
+    i = lvGate('body', i); if (i < 0) return;
     mi = clamp(i, 0, BODY.length - 1); M = BODY[mi]; P.bodyLevel = mi; persist();
     at = M.start; st = Object.assign({}, M.cell || {}); path = [at]; mistakes = 0; busy = false; won = false; msg = '';
     const blood = M.kind === 'blood';
@@ -2338,7 +2345,7 @@ games.body = (function () {
       ['Fibre goes all the way', 'Fibre is never digested, but it matters: it keeps food moving and feeds the helpful bacteria in your large intestine. Food usually takes about one to three days to pass all the way through.']
     ][mi];
     const route = path.map(k => BPL[k].name).join(' → '), last = mi >= BODY.length - 1;
-    setTimeout(() => P.tab === 'body' && showCard({ eyebrow: `Mission ${mi + 1} complete`, title: lessons[0], sub: `<span class="stars">${starHTML(s)}</span> ${mistakes ? mistakes + ' wrong turn' + (mistakes > 1 ? 's' : '') : 'No wrong turns'}`, body: `<div class="facts"><div><b>Your route</b>${route}</div></div><p>${lessons[1]}</p>`, primary: last ? { label: 'Done' } : { label: 'Next mission', fn: () => setLevel(mi + 1) }, secondary: last ? null : { label: 'Stay here' } }), reduce ? 0 : 800);
+    setTimeout(() => P.tab === 'body' && showCard({ eyebrow: `Mission ${mi + 1} complete`, title: lessons[0], sub: `<span class="stars">${starHTML(s)}</span> ${mistakes ? mistakes + ' wrong turn' + (mistakes > 1 ? 's' : '') : 'No wrong turns'}`, body: `<div class="facts"><div><b>Your route</b>${route}</div></div><p>${lessons[1]}</p>`, primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next mission', fn: () => setLevel(mi + 1) }, secondary: { label: 'Stay here' } }), reduce ? 0 : 800);
   }
   function renderUI() {
     const pl = BPL[at];
@@ -2441,7 +2448,7 @@ games.eco = (function () {
   let li = 0, L = ECO[0], D0 = 20, T0 = 0, run = null, seasonShown = 0, result = null, cur = [80, 20, 0], solved = false;
   const view = { w: 1, h: 1, top: 0, bottom: 0 };
   function setLevel(i) {
-    i = lvGate('eco', i);
+    i = lvGate('eco', i); if (i < 0) return;
     li = clamp(i, 0, ECO.length - 1); L = ECO[li]; P.ecoLevel = li; persist(); resetTries('eco');
     D0 = L.D; T0 = L.T; run = null; result = null; seasonShown = 0; cur = [L.G, L.D, L.T]; solved = false;
     $('eDIn').value = D0; $('eTIn').value = T0; $('eDIn').disabled = !!L.lockD; $('eTIn').disabled = !!L.lockT;
@@ -2486,7 +2493,7 @@ games.eco = (function () {
       ['Bringing predators back', 'The tigers kept the deer in check, so the grass could grow back. A chain reaction like this is called a trophic cascade. India’s Project Tiger, started in 1973, protects whole forests, not just tigers.'],
       ['Surviving a drought', 'In a dry spell plants grow slowly, and the shortage passes up the food chain. A crowded forest crashes; a smaller, balanced one rides it out.']
     ][li];
-    const at_ = li; setTimeout(() => P.tab === 'eco' && li === at_ && showCard({ eyebrow: `Experiment ${li + 1} complete`, title: C[0], sub: `Started with ${D0} deer and ${T0} tiger${T0 === 1 ? '' : 's'}`, body: `<div class="formula-box"><div class="big">grass → deer → tiger</div>After 30 seasons: grass ${Math.round(end[0])} · deer ${Math.round(end[1])} · tigers ${Math.round(end[2])}</div><p>${C[1]}</p><p class="foot">This forest runs on a simple predator–prey model (Lotka–Volterra). Real forests have many more species and links.</p>`, primary: last ? { label: 'Done' } : { label: 'Next experiment', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Try again' } }), reduce ? 0 : 500);
+    const at_ = li; setTimeout(() => P.tab === 'eco' && li === at_ && showCard({ eyebrow: `Experiment ${li + 1} complete`, title: C[0], sub: `Started with ${D0} deer and ${T0} tiger${T0 === 1 ? '' : 's'}`, body: `<div class="formula-box"><div class="big">grass → deer → tiger</div>After 30 seasons: grass ${Math.round(end[0])} · deer ${Math.round(end[1])} · tigers ${Math.round(end[2])}</div><p>${C[1]}</p><p class="foot">This forest runs on a simple predator–prey model (Lotka–Volterra). Real forests have many more species and links.</p>`, primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next experiment', fn: () => setLevel(li + 1) }, secondary: { label: 'Try again' } }), reduce ? 0 : 500);
   }
   function drawChart(r, n) {
     const W = 600, H = 80, svg = $('eChart');
@@ -2587,7 +2594,7 @@ games.mach = (function () {
   const OPTS = { lever: Array.from({ length: 37 }, (_, i) => +(-1.8 + i * 0.1).toFixed(1)), seesaw: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], ramp: [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] };
   function opts() { return OPTS[Lv.type] || []; }
   function setLevel(i) {
-    i = lvGate('mach', i);
+    i = lvGate('mach', i); if (i < 0) return;
     li = clamp(i, 0, MACH.length - 1); Lv = MACH[li]; P.machLevel = li; persist(); resetTries('mach'); busy = false; solved = false;
     Object.entries(groups).forEach(([k, g]) => { g.visible = k === Lv.type; });
     const o = opts(); val = Lv.type === 'lever' ? o.indexOf(0) : Lv.type === 'seesaw' ? 0 : Lv.type === 'ramp' ? 0 : 0; n = 1; bucketY = 0.9;
@@ -2680,7 +2687,7 @@ games.mach = (function () {
       ramp: [`Ramps trade force for distance`, `<div class="big">${Lv.W} N × ${Lv.Hh} m = ${Math.round(q.F)} N × ${o[val]} m</div>work going up = work along the ramp`, 'A longer ramp means a gentler push over a longer distance. Mountain roads zigzag for exactly this reason. Real ramps also have friction, so you would need a little more force.']
     }[Lv.type];
     const last = li >= MACH.length - 1;
-    const at_ = li; setTimeout(() => P.tab === 'mach' && li === at_ && showCard({ eyebrow: `Machine ${li + 1} complete`, title: C[0], body: `<div class="formula-box">${C[1]}</div><p>${C[2]}</p>`, primary: last ? { label: 'Done' } : { label: 'Next machine', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here' } }), reduce ? 0 : 400);
+    const at_ = li; setTimeout(() => P.tab === 'mach' && li === at_ && showCard({ eyebrow: `Machine ${li + 1} complete`, title: C[0], body: `<div class="formula-box">${C[1]}</div><p>${C[2]}</p>`, primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next machine', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here' } }), reduce ? 0 : 400);
   }
   function fitCam() {
     const { w, h, top, bottom } = view; if (w < 2) return;
@@ -2800,7 +2807,7 @@ games.nets = (function () {
   function setTheta(t) { theta = t; hinges.forEach(h => { h.rotation.set(0, 0, 0); h.rotation[h.userData.ax] = h.userData.s * t; }); }
   function canonNow() { return canon(cells); }
   function setLevel(i) {
-    i = lvGate('nets', i);
+    i = lvGate('nets', i); if (i < 0) return;
     li = clamp(i, 0, NETS.length - 1); L = NETS[li]; P.netsLevel = li; persist(); busy = false;
     if (L.preset) { cells = L.preset.map(p => p.slice()); }
     pips = cells.map(() => 0); fixed = cells.map(() => false);
@@ -2869,7 +2876,7 @@ games.nets = (function () {
       all: ['All 11 nets', '<div class="big">11 nets of a cube</div>', 'Mathematicians have proved there are exactly 11, no more. A regular octahedron (8 triangles) also has 11 nets, but a tetrahedron (4 triangles) has only 2.']
     }[L.id];
     if (!first && L.id !== 'die' && L.id !== 'cross') return;
-    const at_ = li; setTimeout(() => P.tab === 'nets' && li === at_ && showCard({ eyebrow: `Puzzle ${li + 1} complete`, title: C[0], body: `<div class="formula-box">${C[1]}</div><p>${C[2]}</p>`, primary: last ? { label: 'Done' } : { label: 'Next puzzle', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here' } }), reduce ? 0 : 900);
+    const at_ = li; setTimeout(() => P.tab === 'nets' && li === at_ && showCard({ eyebrow: `Puzzle ${li + 1} complete`, title: C[0], body: `<div class="formula-box">${C[1]}</div><p>${C[2]}</p>`, primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next puzzle', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here' } }), reduce ? 0 : 900);
   }
   function netSVG(s) {
     const cs = s.split(' ').map(t => t.split('.').map(Number)), w = Math.max(...cs.map(p => p[0])) + 1, h = Math.max(...cs.map(p => p[1])) + 1, u = 10;
@@ -2997,7 +3004,7 @@ games.balance = (function () {
     });
   }
   function setLevel(i) {
-    i = lvGate('balance', i);
+    i = lvGate('balance', i); if (i < 0) return;
     bi = clamp(i, 0, LVB.length - 1); lvb = LVB[bi]; P.balLevel = bi; persist(); resetTries('balance');
     cur = clone(lvb); hist = []; work = [{ c: clone(cur), note: '' }]; won = false;
     layout('L'); layout('R'); renderUI(); if (P.tab === 'balance') renderMission();
@@ -3057,7 +3064,7 @@ games.balance = (function () {
       body: `<div class="formula-box"><div class="big">Check</div>${val(a0)} = ${W(a0)} &nbsp;and&nbsp; ${val(b0)} = ${W(b0)} ✓</div>
              <div class="facts"><div><b>Your working</b><span class="mono">${work.map(w => eqStr(w.c) + (w.note ? `  (${w.note})` : '')).join('<br>')}</span></div></div>
              <p>Every step kept the scale level, so every line is still true. That is all solving an equation means.</p>`,
-      primary: last ? { label: 'Done' } : { label: 'Next puzzle', fn: () => setLevel(bi + 1) }, secondary: last ? null : { label: 'Stay here' }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next puzzle', fn: () => setLevel(bi + 1) }, secondary: { label: 'Stay here' }
     }), reduce ? 0 : 900);
   }
   function renderUI() {
@@ -3104,7 +3111,7 @@ games.balance = (function () {
     remove(m.userData.side, m.userData.kind, m);
   }
   function mission() {
-    return { meta: `Puzzle ${bi + 1} of ${LVB.length}`, text: 'Every purple bag holds the same secret number of blocks: <b>x</b>. Keep the scale level and get one bag alone on a pan.', hint: lvb.hint, stars: P.balSolved[bi] ? '<span style="color:var(--mint);-webkit-text-stroke:0">Solved ✓</span>' : '', nav: true, prevOk: bi > 0, nextOk: bi < LVB.length - 1 && !!P.balSolved[bi] };
+    return { meta: `Puzzle ${bi + 1} of ${LVB.length}`, text: 'Every purple bag hides the same number of blocks: <b>x</b>. Find x: tap blocks or bags to take the <b>same amount off both pans</b> until one bag is alone.', hint: lvb.hint, stars: P.balSolved[bi] ? '<span style="color:var(--mint);-webkit-text-stroke:0">Solved ✓</span>' : '', nav: true, prevOk: bi > 0, nextOk: bi < LVB.length - 1 && !!P.balSolved[bi] };
   }
   $('bShare').onclick = share;
   $('bUndo').onclick = () => { const h = hist.pop(); if (!h) return; cur = h.c; work.length = h.wl; sfx.click(); layout('L'); layout('R'); renderUI(); };

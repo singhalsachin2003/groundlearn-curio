@@ -43,6 +43,7 @@ const unlocked = () => !locksOn || S.adFree || Date.now() < (S.trialEnd || 0);
 const openToday = (lab: string) => { const p = active(); return !!p && dailyFor(p)?.lab === lab; };
 const labOpen = (lab: string) => unlocked() || openToday(lab);
 let trialAsked = false;
+let lastLabId = '';
 let lastOut = 0, lastAd = 0, adsShown = 0, levelThisVisit = false, bannerMode = 'off', bannerTimer = 0;
 /** Shown until the store reports the real price (Ad-free on Android, the whole-island unlock on iOS; both ₹149). */
 let price = '₹149';
@@ -131,6 +132,8 @@ export function start(el: HTMLElement) {
       if (hintCounts(p).ads >= RULES.adHintsPerDay) { toast(t('showCap'), 'bad'); return; }
       hintAsk(p, open, true);
     },
+    /** A world's "Back to the island" button, offered once every level of a lab is done. */
+    home() { if (current) setTimeout(leaveWorld, 0); },
     /** A world asks before starting a level (0-based). Returns the level to start: the one asked for, or, in the
      * free version, the last free level with a friendly lock sheet on top. */
     levelOpen(lab: string, i: number): number {
@@ -589,22 +592,40 @@ function openWorld(lab: Lab) {
     ? { tab: lab.id, sound: S.sound, voice: S.voice !== false }
     : { mode: p.band, lang: S.lang, sound: S.sound };
   loadWorldSave(p.id, lab.world, patch);
-  current = { lab, world: lab.world, pid: p.id }; missesThisVisit = 0;
+  current = { lab, world: lab.world, pid: p.id }; missesThisVisit = 0; lastLabId = lab.id;
   $('#wLab').textContent = `${lab.icon} ${nm(lab.name)}`;
   $('#wBackTxt').textContent = t('island');
   $('#world').hidden = false; $('#screen').hidden = true; showIsland(false);
   setWorldLang(S.lang);
   frame = mountWorld($('#worldHost'), lab.world);
   refreshPills();
-  if (!(p.ex || []).includes(lab.id) && EXAMPLES[lab.id]) { (p.ex = p.ex || []).push(lab.id); saveShell(); setTimeout(() => current && example(current.lab), 700); }
+  if (!(p.ex || []).includes(lab.id) && EXAMPLES[lab.id]) { (p.ex = p.ex || []).push(lab.id); saveShell(); setTimeout(() => current && example(current.lab, true), 700); }
 }
 
 /** A worked example for the lab, shown the first time a player opens it and from the "?" button. */
-function example(lab: Lab) {
+function example(lab: Lab, first = false) {
   const ex = (S.lang === 'hi' && EXAMPLES_HI[lab.id]) || EXAMPLES[lab.id]; if (!ex) return;
   sheet('example', `<div class="big-ic">${lab.icon}</div><h2>${t('example')}: ${esc(ex.title)}</h2>
     <ol class="exsteps">${ex.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>${ex.tip ? `<p class="muted">💡 ${esc(ex.tip)}</p>` : ''}
-    <div class="row-btns"><button class="btn primary" data-close>${t('gotIt')}</button></div>`);
+    <div class="row-btns"><button class="btn primary" data-close>${t('gotIt')}</button></div>
+    <p class="muted center"><button class="link" id="exBug">🐞 ${t('bugLink')}</button></p>`);
+  $('#exBug').onclick = () => gate(() => reportProblem(lab.id));
+  if (first) $('.sheet').querySelector<HTMLElement>('[data-close]')!.addEventListener('click', () => setTimeout(pointControls, 250));
+}
+
+/** First visit to a lab: after the worked example, make the lab's controls glow for a few seconds and say where they are,
+ * because on a phone they sit at the bottom of the screen, far from the task at the top. */
+function pointControls() {
+  const d = frame?.contentDocument; if (!d || !current) return;
+  const el = d.querySelector<HTMLElement>('.hud-bottom .dock:not([hidden]), .hud-bottom .mixbar, #ctrl, #tray');
+  if (!el || !el.getBoundingClientRect().height) return;
+  if (!d.getElementById('curio-point-css')) {
+    const st = d.createElement('style'); st.id = 'curio-point-css';
+    st.textContent = '.curio-point{animation:curio-point .9s ease-in-out 5;border-radius:18px}@keyframes curio-point{0%,100%{box-shadow:0 0 0 0 rgba(255,210,63,0)}50%{box-shadow:0 0 0 6px rgba(255,210,63,.95),0 0 26px 8px rgba(255,210,63,.6)}}@media (prefers-reduced-motion:reduce){.curio-point{animation:none;box-shadow:0 0 0 5px #ffd23f}}';
+    d.head.appendChild(st);
+  }
+  el.classList.add('curio-point'); setTimeout(() => el.classList.remove('curio-point'), 4800);
+  toast(`👇 ${t('controlsHere')}`);
 }
 
 function leaveWorld() {
@@ -890,6 +911,33 @@ function report(p: Profile) {
   $('#repBack').onclick = () => parentCorner();
 }
 
+const SUPPORT_EMAIL = 'support@groundlearn.com';
+const BUG_KINDS = ['bugUnclear', 'bugStuck', 'bugRestart', 'bugLooks', 'bugWrong', 'bugOther'] as const;
+/** "Report a problem" (grown-ups only): builds an email to support with what happened, the lab and a little app
+ * information, and opens the email app. Nothing is sent or stored by the game itself. */
+function reportProblem(labId = lastLabId) {
+  const p = active(), mine = p ? labsFor(p.band) : LABS;
+  const opts = `<option value="">${t('bugNoLab')}</option>` + mine.map(l => `<option value="${l.id}" ${l.id === labId ? 'selected' : ''}>${l.icon} ${esc(nm(l.name))}</option>`).join('');
+  sheet('bug', `<h2>🐞 ${t('bugTitle')}</h2><p class="muted">${t('bugIntro')}</p>
+    <div class="bugform">
+      <label>${t('bugWhat')}<select id="bgKind">${BUG_KINDS.map(k => `<option value="${k}">${t(k)}</option>`).join('')}</select></label>
+      <label>${t('bugWhere')}<select id="bgLab">${opts}</select></label>
+      <label>${t('bugMore')}<textarea id="bgText" rows="4" maxlength="800" placeholder="${esc(t('bugPh'))}"></textarea></label>
+    </div>
+    <p class="muted small">${t('bugNote').replace('{email}', SUPPORT_EMAIL)}</p>
+    <div class="row-btns"><button class="btn" data-close>${t('close')}</button><button class="btn primary" id="bgSend">✉️ ${t('bugSend')}</button></div>`);
+  $('#bgSend').onclick = () => {
+    const kind = ($('#bgKind') as HTMLSelectElement).value as Key, lab = LABS.find(l => l.id === ($('#bgLab') as HTMLSelectElement).value);
+    const more = ($('#bgText') as HTMLTextAreaElement).value.trim();
+    const lv = lab ? (() => { try { const r = readSlot(active()?.id || '', lab.world); return lab.progress.kind === 'levels' ? `${labProgress(lab, r)}/${lab.progress.total} levels` : `${labProgress(lab, r)}/${lab.progress.total} found`; } catch { return ''; } })() : '';
+    const W = window as unknown as { __CURIO_VERSION?: string; __CURIO_PLATFORM?: string };
+    const info = [`Curio Island ${W.__CURIO_VERSION || ''}`.trim(), isWeb ? 'web' : (W.__CURIO_PLATFORM || 'browser'), p ? `band: ${p.band}` : '', `lang: ${S.lang}`, S.adFree ? 'ad-free' : '', `screen: ${innerWidth}×${innerHeight}`, navigator.userAgent.replace(/\s*\(KHTML[^)]*\)/, '').slice(0, 160)].filter(Boolean).join(' · ');
+    const body = `${t(kind)}\n${lab ? `Lab: ${lab.name.en}${lv ? ` (${lv})` : ''}` : 'Lab: none'}\n\n${more || '(no details)'}\n\n—\n${info}`;
+    send({ t: 'openUrl', url: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Curio Island: ${t(kind)}${lab ? ` (${lab.name.en})` : ''}`)}&body=${encodeURIComponent(body)}` });
+    toast(`✉️ ${t('bugOpened')}`);
+  };
+}
+
 function parentCorner() {
   const toggle = (id: string, on: boolean) => `<button class="tog" id="${id}" role="switch" aria-checked="${on}">${on ? t('on') : t('off')}</button>`;
   const plist = S.profiles.map(p => {
@@ -914,6 +962,7 @@ function parentCorner() {
       <section class="kv"><span><b>${t('language')}</b></span><span class="seg"><button data-lang="en" aria-pressed="${S.lang === 'en'}">English</button><button data-lang="hi" aria-pressed="${S.lang === 'hi'}">हिंदी</button></span></section>
       <section><h3>${t('players')}</h3>${plist}</section>
       <button class="link" id="pcRules">ℹ️ ${t('rulesBtn')}</button>
+      <section class="tell"><h3>🐞 ${t('bugTitle')}</h3><p class="muted">${t('bugBlurb')}</p><button class="btn" id="pcBug">✉️ ${t('bugBtn')}</button></section>
       <button class="link" id="pcPrivacy">${t('privacy')}</button>
       <section class="about"><h3>${t('aboutTitle')}</h3><p class="muted">${t('aboutBody')}</p><p class="muted">${t('aboutCredits')}</p><p class="muted">${t('aboutNote')}</p><p><b>${t('byGl')}</b> · © 2026</p><button class="link" id="pcLic">${t('licences')}</button></section>
       <section class="tell"><h3>💌 ${t('tellFriend')}</h3><p class="muted">${t('tellBody')}</p><button class="btn primary" id="pcTell">📤 ${t('tellBtn')}</button></section>
@@ -934,6 +983,7 @@ function parentCorner() {
   document.querySelectorAll<HTMLElement>('[data-reset]').forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.reset); if (p) resetAsk(p); });
   document.querySelectorAll<HTMLElement>('[data-rep]').forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.rep); if (p) report(p); });
   $('#pcPrivacy').onclick = () => send({ t: 'openUrl', url: PRIVACY_URL });
+  $('#pcBug').onclick = () => reportProblem();
   $('#pcTell').onclick = () => send({ t: 'share', text: t('tellText') }); // already behind the parent gate
   $('#pcLic').onclick = () => sheet('licences', `<h2>${t('licences')}</h2>${LICENSES.map(l => `<h3>${esc(l.name)}</h3><pre class="lic">${esc(l.text)}</pre>`).join('')}<div class="row-btns"><button class="btn primary" data-close>${t('close')}</button></div>`);
 }

@@ -326,7 +326,11 @@ stage.appendChild(renderer.domElement);
 window.__curioDispose = () => { try { renderer.forceContextLoss(); renderer.dispose(); } catch (e) {} };
 const CURIO = window.curio || null;
 /* Curio app: the free version asks the island before a level starts or a discovery is kept (see app.ts levelOpen / findOpen). */
-function lvGate(lab, i) { var c = window.curio; return c && c.levelOpen ? c.levelOpen(lab, i) : i; }
+/* Curio app: free-version level lock. The first level a lab opens on is moved to the last free level; after that a locked
+   level returns -1 and the caller stays on the level it is on (the lock sheet explains), instead of reloading it. */
+var LV_BOOT = {};
+function goHome() { var c = window.curio; if (c && c.home) c.home(); }
+function lvGate(lab, i) { var c = window.curio, r = c && c.levelOpen ? c.levelOpen(lab, i) : i, booted = LV_BOOT[lab]; LV_BOOT[lab] = 1; return r !== i && booted ? -1 : r; }
 function findGate(lab, have) { var c = window.curio; return !(c && c.findOpen) || c.findOpen(lab, have); }
 // Tries: labs with no questions still have a goal. Each level gives a few free tries; each extra miss costs a heart.
 const TRIES = {};
@@ -596,10 +600,10 @@ games.atom = (function () {
     const A = ATOM[li], m = MOLS[li], last = li >= ATOM.length - 1;
     setTimeout(() => P.tab === 'atom' && winCard({
       lab: 'atom', eyebrow: `Molecule ${li + 1} built`, title: `${m.f} is ${m.name}!`, sub: 'Every hand is holding another hand.', q: A.q, fact: A.fact,
-      primary: last ? { label: 'Done' } : { label: 'Next molecule', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here', fn: () => {} }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next molecule', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here', fn: () => {} }
     }), reduce ? 0 : 700);
   }
-  function setLevel(i) { i = lvGate('atom', i);
+  function setLevel(i) { i = lvGate('atom', i); if (i < 0) return;
     li = clamp(i, 0, ATOM.length - 1); P.atomLevel = li; persist(); resetTries('atom'); clearAll(); renderMission(); status();
   }
   function update(dt, now) {
@@ -907,10 +911,10 @@ games.mirror = (function () {
     setTimeout(() => P.tab === 'mirror' && winCard({
       lab: 'mirror', eyebrow: `Level ${li + 1} complete`, title: `<span class="stars" style="font-size:40px">${starHTML(st)}</span>`, sub: `${placed.size} mirror${placed.size === 1 ? '' : 's'} used · the fewest possible is ${L.par}`,
       body: '<p>Light bounces off a mirror at the same angle it arrived. A mirror tilted at 45° turns the beam by exactly 90°.</p>', q: L.q,
-      primary: last ? { label: 'Done' } : { label: 'Next level', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here', fn: () => {} }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next level', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here', fn: () => {} }
     }), reduce ? 0 : 700);
   }
-  function setLevel(i) { i = lvGate('mirror', i);
+  function setLevel(i) { i = lvGate('mirror', i); if (i < 0) return;
     li = clamp(i, 0, MIR.length - 1); L = MIR[li]; P.mirrorLevel = li; persist(); resetTries('mirror'); placed = new Map(); won = false; buildBoard(); retrace(); renderMission();
   }
   function cell(x, y) {
@@ -1052,10 +1056,10 @@ games.coord = (function () {
     const last = li >= PICS.length - 1;
     setTimeout(() => P.tab === 'coord' && winCard({
       lab: 'coord', eyebrow: `Picture ${li + 1} complete`, title: `You drew ${pic.name}!`, sub: `${pts.length} dots plotted.`, q: pic.q, fact: pic.fact,
-      primary: last ? { label: 'Done' } : { label: 'Next picture', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here', fn: () => {} }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next picture', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here', fn: () => {} }
     }), reduce ? 0 : 900);
   }
-  function setLevel(i) { i = lvGate('coord', i);
+  function setLevel(i) { i = lvGate('coord', i); if (i < 0) return;
     li = clamp(i, 0, PICS.length - 1); pic = PICS[li]; pts = flatPts(pic); P.coordLevel = li; persist(); n = 0; sel = null; won = false; ring.visible = false; ghost.visible = false; build(); renderMission();
   }
   function tap(ray) {
@@ -1172,10 +1176,10 @@ games.pea = (function () {
     const last = li >= PEA.length - 1;
     setTimeout(() => P.tab === 'pea' && winCard({
       lab: 'pea', eyebrow: `Cross ${li + 1} solved`, title: `${p1} × ${p2}`, sub: `${crossed.purple} purple and ${crossed.white} white babies.`, q: L.q, fact: L.fact,
-      primary: last ? { label: 'Done' } : { label: 'Next cross', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here', fn: () => {} }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next cross', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here', fn: () => {} }
     }), reduce ? 0 : 700);
   }
-  function setLevel(i) { i = lvGate('pea', i); li = clamp(i, 0, PEA.length - 1); L = PEA[li]; P.peaLevel = li; persist(); resetTries('pea'); p1 = p2 = null; crossed = null; won = false; busy = false; draw(); renderUI(); renderMission(); }
+  function setLevel(i) { i = lvGate('pea', i); if (i < 0) return; li = clamp(i, 0, PEA.length - 1); L = PEA[li]; P.peaLevel = li; persist(); resetTries('pea'); p1 = p2 = null; crossed = null; won = false; busy = false; draw(); renderUI(); renderMission(); }
   function update() {}
   function fit(w, h, top, bottom) {
     Object.assign(view, { w, h, top, bottom });
@@ -1271,10 +1275,10 @@ games.chain = (function () {
     const last = li >= CHAINS.length - 1;
     setTimeout(() => P.tab === 'chain' && winCard({
       lab: 'chain', eyebrow: `Chain ${li + 1} built`, title: `A food chain for ${L.place}`, sub: '☀️ → ' + L.items.map(i => i[0] + ' ' + i[1]).join(' → '), q: L.q, fact: L.fact,
-      primary: last ? { label: 'Done' } : { label: 'Next chain', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here', fn: () => {} }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next chain', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here', fn: () => {} }
     }), reduce ? 0 : 600);
   }
-  function setLevel(i) { i = lvGate('chain', i); li = clamp(i, 0, CHAINS.length - 1); L = CHAINS[li]; P.chainLevel = li; persist(); build(); renderMission(); fit(view.w, view.h, view.top, view.bottom); }
+  function setLevel(i) { i = lvGate('chain', i); if (i < 0) return; li = clamp(i, 0, CHAINS.length - 1); L = CHAINS[li]; P.chainLevel = li; persist(); build(); renderMission(); fit(view.w, view.h, view.top, view.bottom); }
   function update() {}
   function fit(w, h, top, bottom) {
     Object.assign(view, { w, h, top, bottom });

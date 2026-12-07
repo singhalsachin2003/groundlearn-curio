@@ -118,7 +118,10 @@ svg.pizza path{cursor:pointer;stroke:#7a3b13;stroke-width:2;transition:fill .15s
 'use strict';
 var par = window.parent || window, CUR = window.curio || null, HI = par && par.curioLang === 'hi';
 /* Curio app: the free version asks the island before a level starts or a discovery is kept (see app.ts levelOpen / findOpen). */
-function lvGate(lab, i) { var c = window.curio; return c && c.levelOpen ? c.levelOpen(lab, i) : i; }
+/* Curio app: free-version level lock. The first level a lab opens on is moved to the last free level; after that a locked
+   level returns -1 and the caller stays on the level it is on (the lock sheet explains), instead of reloading it. */
+var LV_BOOT = {};
+function lvGate(lab, i) { var c = window.curio, r = c && c.levelOpen ? c.levelOpen(lab, i) : i, booted = LV_BOOT[lab]; LV_BOOT[lab] = 1; return r !== i && booted ? -1 : r; }
 function findGate(lab, have) { var c = window.curio; return !(c && c.findOpen) || c.findOpen(lab, have); }
 
 var KEY = 'curio-inventor2-v1', save = {};
@@ -358,17 +361,17 @@ var LABS = {
       q: Q(['A full turn is…', 'एक पूरा चक्कर होता है…'], [['360°', '360°'], ['180°', '180°'], ['100°', '100°']], 0, ['Angles bigger than 180° are called reflex angles. A full circle is 360°.', '180° से बड़े कोण प्रतिवर्ती कोण कहलाते हैं। पूरा वृत्त 360° का होता है।']) }
   ] },
   pythag: { field: 'pythDone', name: ['Pythagoras Squares', 'पाइथागोरस के वर्ग'], levels: [
-    { t: ['Set a = 3 and b = 4. Watch the big square.', 'a = 3 और b = 4 रखो। बड़े वर्ग को देखो।'], a: 3, b: 4,
+    { t: ['Use the two sliders below. Set Side a to 3 and Side b to 4, then look at the big blue square: c² = 9 + 16.', 'नीचे के दोनों स्लाइडर इस्तेमाल करो। भुजा a को 3 और भुजा b को 4 पर रखो, फिर बड़े नीले वर्ग को देखो: c² = 9 + 16।'], a: 3, b: 4,
       q: Q(['In a right triangle with short sides 3 and 4, the long side c is…', 'समकोण त्रिभुज में छोटी भुजाएँ 3 और 4 हों तो लंबी भुजा c…'], [['5', '5'], ['7', '7'], ['12', '12']], 0, ['9 + 16 = 25, and the square root of 25 is 5.', '9 + 16 = 25, और 25 का वर्गमूल 5 है।']) },
-    { t: ['Make a = 6 and a hypotenuse c of exactly 10. Find b.', 'a = 6 रखो और कर्ण c ठीक 10 बनाओ। b ढूँढो।'], a: 6, b: 8,
+    { t: ['Side a is 6. Slide Side b until the long side c is exactly 10, so the blue square shows c² = 100.', 'भुजा a 6 है। भुजा b को तब तक खिसकाओ जब तक लंबी भुजा c ठीक 10 न हो जाए, यानी नीला वर्ग c² = 100 दिखाए।'], a: 6, b: 8, setA: 1,
       q: Q(['Pythagoras says…', 'पाइथागोरस कहते हैं…'], [['a² + b² = c²', 'a² + b² = c²'], ['a + b = c', 'a + b = c'], ['a × b = c', 'a × b = c']], 0, ['The two small squares together have the same area as the big one.', 'दोनों छोटे वर्गों का क्षेत्रफल मिलकर बड़े वर्ग के बराबर होता है।']) },
-    { t: ['a = 5 and c = 13. Find b.', 'a = 5 और c = 13। b ढूँढो।'], a: 5, b: 12,
+    { t: ['Side a is 5. Slide Side b until c is exactly 13 (c² = 169).', 'भुजा a 5 है। भुजा b को तब तक खिसकाओ जब तक c ठीक 13 न हो जाए (c² = 169)।'], a: 5, b: 12, setA: 1,
       q: Q(['Which makes a right triangle with 5?', 'किसके साथ 5 से समकोण त्रिभुज बनता है?'], [['12 and 13', '12 और 13'], ['12 and 14', '12 और 14'], ['12 and 15', '12 और 15']], 0, ['25 + 144 = 169 = 13 × 13.', '25 + 144 = 169 = 13 × 13।']) },
-    { t: ['a = 8 and c = 17. Find b.', 'a = 8 और c = 17। b ढूँढो।'], a: 8, b: 15,
+    { t: ['Side a is 8. Slide Side b until c is exactly 17 (c² = 289).', 'भुजा a 8 है। भुजा b को तब तक खिसकाओ जब तक c ठीक 17 न हो जाए (c² = 289)।'], a: 8, b: 15, setA: 1,
       q: Q(['The hypotenuse is…', 'कर्ण है…'], [['the longest side, opposite the right angle', 'सबसे लंबी भुजा, समकोण के सामने'], ['the shortest side', 'सबसे छोटी भुजा'], ['any side you like', 'कोई भी भुजा']], 0, ['It is always opposite the right angle and longer than both other sides.', 'यह हमेशा समकोण के सामने होती है और बाक़ी दोनों से लंबी।']) },
-    { t: ['a = 9 and c = 15. Find b.', 'a = 9 और c = 15। b ढूँढो।'], a: 9, b: 12,
+    { t: ['Side a is 9. Slide Side b until c is exactly 15 (c² = 225).', 'भुजा a 9 है। भुजा b को तब तक खिसकाओ जब तक c ठीक 15 न हो जाए (c² = 225)।'], a: 9, b: 12, setA: 1,
       q: Q(['Is 9, 12, 15 a right triangle?', 'क्या 9, 12, 15 समकोण त्रिभुज है?'], [['Yes: 81 + 144 = 225', 'हाँ: 81 + 144 = 225'], ['No', 'नहीं'], ['Only if 9 is the long side', 'सिर्फ़ तब जब 9 लंबी भुजा हो']], 0, ['It is the 3-4-5 triangle made three times bigger.', 'यह 3-4-5 त्रिभुज है जो तीन गुना बड़ा है।']) },
-    { t: ['a = 7 and c = 25. Find b. It is a big one!', 'a = 7 और c = 25। b ढूँढो। यह बड़ा वाला है!'], a: 7, b: 24,
+    { t: ['Side a is 7. Slide Side b until c is exactly 25 (c² = 625). It is a big one!', 'भुजा a 7 है। भुजा b को तब तक खिसकाओ जब तक c ठीक 25 न हो जाए (c² = 625)। यह बड़ा वाला है!'], a: 7, b: 24, setA: 1,
       q: Q(['Which is a bigger copy of 3-4-5?', 'कौन 3-4-5 की बड़ी नक़ल है?'], [['6, 8, 10', '6, 8, 10'], ['5, 6, 7', '5, 6, 7'], ['4, 5, 6', '4, 5, 6']], 0, ['Double every side: 6, 8, 10. The shape stays a right triangle.', 'हर भुजा दुगनी: 6, 8, 10। आकृति समकोण त्रिभुज ही रहती है।']) }
   ] },
   senses: { field: "sensesDone", name: ["Five Senses","पाँच इंद्रियाँ"], levels: [
@@ -421,7 +424,7 @@ var teardown = null, solver = null, finished = false;
 
 /* ---------------- shell ---------------- */
 function setLevel(i) {
-  i = lvGate(tab, i);
+  i = lvGate(tab, i); if (i < 0) return;
   if (teardown) { try { teardown(); } catch (e) {} teardown = null; }
   cur = Math.max(0, Math.min(levels.length - 1, i)); finished = false; solver = null;
   $('mMeta').textContent = T(L.name) + ' · ' + (HI ? 'स्तर ' : 'Level ') + (cur + 1) + ' / ' + levels.length + (done[cur] ? ' ✓' : '');
@@ -479,9 +482,14 @@ function solved() {
   if (finished) return; finished = true; done[cur] = true; persist(); sfx.tada();
   $('mMeta').textContent = T(L.name) + ' · ' + (HI ? 'स्तर ' : 'Level ') + (cur + 1) + ' / ' + levels.length + ' ✓';
   var lv = levels[cur], q = lv.q, last = cur === levels.length - 1;
+  /* Curio app: go on to the next level not done yet (wrapping round), so finishing an earlier level never sends the player back to level 1. */
+  var nextOpen = -1; for (var k = 1; k <= levels.length; k++) { var j = (cur + k) % levels.length; if (!done[j]) { nextOpen = j; break; } }
+  var allDone = nextOpen < 0, home = window.curio && window.curio.home;
   var m = $('modal');
   m.innerHTML = '<div class="eyebrow">' + (HI ? 'स्तर पूरा' : 'Level complete') + '</div><h2>' + (HI ? 'शाबाश!' : 'Well done!') + '</h2><p><b>' + esc(T(q.q)) + '</b></p><div class="qopts">' +
-    q.opts.map(function (o, i) { return [Math.random(), '<button class="btn qopt" data-i="' + i + '">' + esc(T(o)) + '</button>']; }).sort(function (x, y) { return x[0] - y[0]; }).map(function (x) { return x[1]; }).join('') + '</div><div class="fb" id="fb" hidden></div><div class="mbtns"><button class="btn primary" id="mdNext">' + (last ? (HI ? 'फिर से खेलो' : 'Play again') : (HI ? 'अगला स्तर' : 'Next level')) + '</button></div>';
+    q.opts.map(function (o, i) { return [Math.random(), '<button class="btn qopt" data-i="' + i + '">' + esc(T(o)) + '</button>']; }).sort(function (x, y) { return x[0] - y[0]; }).map(function (x) { return x[1]; }).join('') + '</div><div class="fb" id="fb" hidden></div>' + (allDone ? '<p class="note">🏆 ' + esc(HI ? 'तुमने इस प्रयोगशाला के सारे स्तर पूरे कर लिए!' : 'You finished every level in this lab!') + '</p>' : '') + '<div class="mbtns">' +
+    (allDone && home ? '<button class="btn" id="mdAgain">' + (HI ? 'फिर से खेलो' : 'Play again') + '</button><button class="btn primary" id="mdHome">' + (HI ? '🏝️ द्वीप पर वापस' : '🏝️ Back to the island') + '</button>'
+      : '<button class="btn primary" id="mdNext">' + (nextOpen < 0 ? (HI ? 'फिर से खेलो' : 'Play again') : (HI ? 'अगला स्तर' : 'Next level')) + '</button>') + '</div>';
   $('overlay').hidden = false; var answered = false;
   document.querySelectorAll('#modal .qopt').forEach(function (b) {
     b.onclick = function () {
@@ -491,7 +499,10 @@ function solved() {
       var fb = $('fb'); fb.hidden = false; fb.textContent = (ok ? (HI ? 'हाँ! ' : 'Yes! ') : '') + T(q.why); ok ? sfx.pop() : sfx.no();
     };
   });
-  $('mdNext').onclick = function () { $('overlay').hidden = true; setLevel(last ? 0 : cur + 1); };
+  var goNext = function () { $('overlay').hidden = true; setLevel(nextOpen < 0 ? (last ? 0 : cur + 1) : nextOpen); };
+  if ($('mdNext')) $('mdNext').onclick = goNext;
+  if ($('mdAgain')) $('mdAgain').onclick = function () { $('overlay').hidden = true; setLevel(last ? 0 : cur + 1); };
+  if ($('mdHome')) $('mdHome').onclick = function () { $('overlay').hidden = true; home(); };
 }
 function range(id, label, min, max, step, val, fmt, on) {
   return '<label class="sl"><span>' + label + ' <span class="v" id="' + id + 'V"></span></span><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"></label>';
@@ -777,9 +788,10 @@ MOUNT.decimal = function (lv) {
 
 /* ---------------- Pythagoras Squares ---------------- */
 MOUNT.pythag = function (lv) {
-  var W = 340, H = 240, a = 1, b = 1;
+  // Curio app: in the "find b" levels Side a starts where the task says, so the player only has to find b; the target c² is shown.
+  var W = 340, H = 240, a = lv.setA ? lv.a : 1, b = 1, cT = Math.round(Math.sqrt(lv.a * lv.a + lv.b * lv.b));
   $('stage').innerHTML = '<canvas id="cv" width="' + W + '" height="' + H + '"></canvas>'; var cv = $('cv'), g = cv.getContext('2d');
-  $('ctrl').innerHTML = range('pa', HI ? 'भुजा a' : 'Side a', 1, 24, 1, 1) + range('pb', HI ? 'भुजा b' : 'Side b', 1, 25, 1, 1) + '<div class="row"><span class="state" id="pe"></span></div>';
+  $('ctrl').innerHTML = range('pa', HI ? 'भुजा a' : 'Side a', 1, 24, 1, a) + range('pb', HI ? 'भुजा b' : 'Side b', 1, 25, 1, 1) + '<div class="row"><span class="state" id="pe"></span><span class="note">' + (HI ? 'लक्ष्य: ' : 'Goal: ') + (lv.setA ? 'c = ' + cT + ', c² = ' + cT * cT : 'a = ' + lv.a + ', b = ' + lv.b) + '</span></div>';
   function sq(p, q, r2, s2, col, label) {
     g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.lineTo(r2[0], r2[1]); g.lineTo(s2[0], s2[1]); g.closePath(); g.fillStyle = col; g.fill(); g.strokeStyle = '#0e1430'; g.lineWidth = 2; g.stroke();
     g.fillStyle = '#121528'; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, (p[0] + r2[0]) / 2, (p[1] + r2[1]) / 2);

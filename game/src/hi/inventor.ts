@@ -254,8 +254,8 @@ export const HI_TEXT: [string, string][] = [
   "बोनस अभिक्रियाओं के लिए अलमारी में रखी चीज़ें ही काफ़ी हैं।"
  ],
  [
-  "Cross the pure tall plant with the pure short plant. What do the children look like?",
-  "शुद्ध लंबे पौधे का शुद्ध बौने पौधे से संकरण करो। बच्चे पौधे कैसे दिखते हैं?"
+  "Cross the tall plant (#1) with the short plant (#2): tap one, then the other, then press a Cross button at the bottom. What do the children look like?",
+  "लंबे पौधे (#1) का छोटे पौधे (#2) से संकरण करो: एक को छुओ, फिर दूसरे को, फिर नीचे संकरण वाला बटन दबाओ। बच्चे पौधे कैसे दिखते हैं?"
  ],
  [
   "Tap both plants, then press a Cross button.",
@@ -486,8 +486,8 @@ export const HI_TEXT: [string, string][] = [
   "ढाल 3 ÷ 6 है। फिर c पाने के लिए x = 0 तक पीछे जाओ।"
  ],
  [
-  "The circuit has a gap. Find something on the tray that lets the bulb light up.",
-  "परिपथ में एक खाली जगह है। ट्रे में कोई ऐसी चीज़ ढूँढो जिससे बल्ब जल उठे।"
+  "The circuit has a gap. Pick something from the tray at the bottom of the screen, then tap the glowing gap. Which one lights the bulb?",
+  "परिपथ में एक खाली जगह है। स्क्रीन के नीचे की ट्रे से कोई चीज़ चुनो, फिर चमकती खाली जगह को छुओ। किससे बल्ब जलता है?"
  ],
  [
   "Electricity only flows through materials called conductors. Try each one.",
@@ -814,8 +814,8 @@ export const HI_TEXT: [string, string][] = [
   "यह 2(x + 4) = x + 15 है: एक थैले और चार गुटकों के दो समूह।"
  ],
  [
-  "Every purple bag holds the same secret number of blocks: <b>x</b>. Keep the scale level and get one bag alone on a pan.",
-  "हर बैंगनी थैले में गुटकों की एक ही गुप्त संख्या है: <b>x</b>। तराज़ू को बराबर रखते हुए एक थैले को किसी पलड़े पर अकेला कर दो।"
+  "Every purple bag hides the same number of blocks: <b>x</b>. Find x: tap blocks or bags to take the <b>same amount off both pans</b> until one bag is alone.",
+  "हर बैंगनी थैले में गुटकों की एक ही संख्या छिपी है: <b>x</b>। x ढूँढो: गुटकों या थैलों को छूकर <b>दोनों पलड़ों से बराबर हटाओ</b>, जब तक एक थैला अकेला न रह जाए।"
  ]
 ];
 
@@ -875,6 +875,7 @@ export const HI_UI: Record<string, string> = {
  "Tigers": "बाघ",
  "Run 30 seasons": "30 मौसम चलाओ",
  "Stay here": "यहीं रहो",
+ "🏝️ Back to the island": "🏝️ द्वीप पर वापस",
  "Done": "पूरा",
  "Close": "बंद करो",
  "Next machine": "अगली मशीन",
