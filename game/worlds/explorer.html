@@ -16,7 +16,9 @@ button:focus-visible{outline:4px solid #6f9bff;outline-offset:3px}
 #say{height:60px;min-width:60px;padding:0 18px;border-radius:30px;background:linear-gradient(#fffdf6,#f3e8cf);font-size:28px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 0 rgba(0,0,0,.45)}
 #vbtns{display:flex;gap:8px;align-items:center}
 #mute{width:60px;height:60px;border-radius:50%;background:linear-gradient(#fffdf6,#f3e8cf);font-size:28px;box-shadow:0 4px 0 rgba(0,0,0,.45)}
-#mute.off{background:#cfc7b4;opacity:.8}
+#mute.off{background:#cfc7b4}
+/* Curio app: the voice switch says what it does, so it is not mistaken for a second Listen button. */
+#mute{position:relative}#mute::after{content:attr(data-lbl);position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);font:700 11px/1 var(--font,system-ui);color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 #say span{font-size:16px;font-weight:800;color:var(--ink)}
 #goal{margin:6px 0 0;display:flex;align-items:center;gap:12px;background:linear-gradient(#fffdf6,#f6ecd6);border:3px solid #fff;color:var(--ink);border-radius:20px;padding:10px 18px;font-weight:700;font-size:clamp(20px,5.2vw,28px);box-shadow:0 4px 0 rgba(0,0,0,.45);max-width:560px;box-sizing:border-box}
 #goal b{font-size:clamp(34px,9vw,48px);line-height:1}
@@ -80,7 +82,7 @@ body.nightbg{background:radial-gradient(120% 90% at 50% 0%,#0b0f24 0%,#04060f 70
 </style>
 
 <div id="app">
-  <div id="top"><div id="dots" aria-hidden="true"></div><div id="vbtns"><button id="say" aria-label="Listen again">🔊<span id="sayT"></span></button><button id="mute" aria-label="Voice on or off" aria-pressed="false">🔊</button></div></div>
+  <div id="top"><div id="dots" aria-hidden="true"></div><div id="vbtns"><button id="say" aria-label="Listen again">🔁<span id="sayT"></span></button><button id="mute" aria-label="Voice on or off" aria-pressed="false">🔊</button></div></div>
   <div id="goal"><b id="gi"></b><span id="gt"></span></div>
   <div id="scene"></div>
   <div id="tray"></div>
@@ -130,6 +132,7 @@ var voice = null, voiceOn = save.voice !== false;
 function setVoice(on) {
   voiceOn = on; save.voice = on; persist(); $('mute').textContent = on ? '🔊' : '🔇'; $('mute').classList.toggle('off', !on); $('mute').setAttribute('aria-pressed', on ? 'false' : 'true');
   $('mute').setAttribute('aria-label', on ? 'Mute the voice' : 'Turn the voice on');
+  $('mute').setAttribute('data-lbl', on ? (HI ? 'आवाज़ बंद करो' : 'Mute') : (HI ? 'आवाज़ बंद' : 'Voice off'));
   if (!on) { try { if (voice) { voice.pause(); voice = null; } speechSynthesis.cancel(); } catch (e) {} }
   try { if (par && par.curioSetVoice) par.curioSetVoice(on); } catch (e) {}
 }

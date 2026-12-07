@@ -957,7 +957,6 @@ function parentCorner() {
         <button class="link" id="pcRestore">${t('restore')}</button></section>` : ''}
       ${adsOn ? `<section class="kv"><span><b>${t('adHearts')}</b><small>${t('adHeartsNote')}</small></span>${toggle('pcAdH', S.adsForHearts)}</section>` : ''}
       <section class="kv"><span><b>${t('sound')}</b></span>${toggle('pcSound', S.sound)}</section>
-      <section class="kv"><span><b>${t('voice')}</b></span>${toggle('pcVoice', S.voice !== false)}</section>
       <section class="kv"><span><b>${t('musicLbl')}</b></span>${toggle('pcMusic', S.music !== false)}</section>
       <section class="kv"><span><b>${t('language')}</b></span><span class="seg"><button data-lang="en" aria-pressed="${S.lang === 'en'}">English</button><button data-lang="hi" aria-pressed="${S.lang === 'hi'}">हिंदी</button></span></section>
       <section><h3>${t('players')}</h3>${plist}</section>
@@ -973,7 +972,6 @@ function parentCorner() {
   document.getElementById('pcTrial')?.addEventListener('click', e => { (e.currentTarget as HTMLButtonElement).disabled = true; trialAsked = true; send({ t: 'startTrial' }); });
   document.getElementById('pcAdH')?.addEventListener('click', () => { S.adsForHearts = !S.adsForHearts; saveShell(); parentCorner(); });
   $('#pcSound').onclick = () => { S.sound = !S.sound; saveShell(); music(!$('#islandHost').hidden && S.sound && S.music !== false); parentCorner(); };
-  $('#pcVoice').onclick = () => { S.voice = S.voice === false; saveShell(); parentCorner(); };
   $('#pcMusic').onclick = () => { S.music = S.music === false; saveShell(); music(!$('#islandHost').hidden && S.sound && S.music !== false); parentCorner(); };
   document.querySelectorAll<HTMLElement>('[data-lang]').forEach(b => b.onclick = () => { S.lang = b.dataset.lang as 'en' | 'hi'; setLang(S.lang); saveShell(); hub(); parentCorner(); });
   document.querySelectorAll<HTMLSelectElement>('[data-band-of]').forEach(s => s.onchange = () => { const p = S.profiles.find(x => x.id === s.dataset.bandOf); if (p) { p.band = s.value as Band; saveShell(); hub(); parentCorner(); } });
