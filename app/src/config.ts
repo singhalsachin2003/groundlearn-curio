@@ -2,15 +2,21 @@
 // copy of the app), so it lives here. AdMob ad unit ids are Android-only: see adUnits.ts.
 import { Platform } from 'react-native';
 
+/** iOS free version (2 levels per lab, 7-day trial, whole-island unlock). Off for launch: Sachin (2026-12-08) wants iOS to
+ * match Android first (every level open, ads, a one-time purchase that removes them) to build traction, and to switch
+ * this on later. Turning it back on needs no other code change; the App Store products already exist. */
+const IOS_FREE_VERSION = false;
+const ios = Platform.OS === 'ios';
+
 export const CONFIG = {
   // Each store has its own RevenueCat key (project Curio Island: "Curio Island (App Store)" and "(Play Store)").
   revenueCatKey: Platform.OS === 'ios' ? 'appl_etwMWxmcmrvKzllsmyJOWosqryZ' : 'goog_PEVLLGaTqOfSxQyoSfZOqeSQkoV',
   /** How the store and the buyer's account read in a sentence. */
   storeAccount: Platform.OS === 'ios' ? 'Apple Account' : 'Google account',
   storeName: Platform.OS === 'ios' ? 'Apple' : 'Google',
-  /** iOS is the free version: the first 2 levels of every lab, a 7-day trial and a one-time
-   * "whole island" unlock. Android keeps every level open, with ads and the Ad-free purchase. */
-  locked: Platform.OS === 'ios',
+  /** With IOS_FREE_VERSION, iOS is the free version: the first 2 levels of every lab, a 7-day trial and a one-time
+   * "whole island" unlock. Otherwise every level is open, with ads and the one-time purchase that removes them. */
+  locked: ios && IOS_FREE_VERSION,
   /** Store product id of the one-time purchase (a non-consumable): Ad-free on Play, the whole island on the App Store
    * (which also keeps the island ad-free, so the game treats both alike). */
   adFreeProductId: Platform.OS === 'ios' ? 'curio_full_island' : 'curio_ad_free',
@@ -21,10 +27,10 @@ export const CONFIG = {
   /** RevenueCat entitlement unlocked by that product. */
   adFreeEntitlement: Platform.OS === 'ios' ? 'full_island' : 'ad_free',
   /** What switches on once that purchase goes through, for messages. */
-  unlockReady: Platform.OS === 'ios' ? 'The whole island will open' : 'Ad-free will switch on',
+  unlockReady: ios && IOS_FREE_VERSION ? 'The whole island will open' : 'Ad-free will switch on',
   /** iOS only: the free "7-day Trial", a free non-consumable (App Store guideline 3.1.1 allows time-based trials this way).
    * The store records when it was taken, so the trial cannot restart by reinstalling. Empty on Android. */
-  trialProductId: Platform.OS === 'ios' ? 'curio_trial_7day' : '',
+  trialProductId: ios && IOS_FREE_VERSION ? 'curio_trial_7day' : '',
   trialDays: 7,
   /** iOS only: Kidoz, the kids-certified ad network (Apple Kids Category). Publisher 15962 is GroundLearn's
    * account at accounts.kidoz.net; the token is the SDK token from that account's page, and ships in the app
