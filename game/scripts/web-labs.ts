@@ -237,8 +237,8 @@ ${related.length ? `<section class="blk more"><div class="wrap"><h2>More ${esc(s
 
 function libraryPage() {
   const url = `${BASE}labs/`;
-  const title = `${LABS.length} free science and maths labs for kids aged 4 to 12 | Curio Island`;
-  const desc = `Every hands-on lab on Curio Island: colour, chemistry, physics, maths and biology for ages 4 to 12, in English and Hindi. Free in your browser, no sign-up.`;
+  const title = `${LABS.length} free science and maths labs for kids aged 4 to 10+ | Curio Island`;
+  const desc = `Every hands-on lab on Curio Island: colour, chemistry, physics, maths and biology for ages 4 to 10+, in English and Hindi. Free in your browser, no sign-up.`;
   const ld = [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Curio Island labs', numberOfItems: LABS.length,
     itemListElement: LABS.map((l, i) => ({ '@type': 'ListItem', position: i + 1, url: `${BASE}labs/${l.id}/`, name: l.name.en })) }];
   const groups = SUBJECT_ORDER.map(sj => {
