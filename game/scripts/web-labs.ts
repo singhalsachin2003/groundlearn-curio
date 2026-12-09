@@ -237,7 +237,7 @@ ${related.length ? `<section class="blk more"><div class="wrap"><h2>More ${esc(s
 
 function libraryPage() {
   const url = `${BASE}labs/`;
-  const title = `${LABS.length} free science and maths labs for kids aged 4 to 10+ | Curio Island`;
+  const title = `50+ free science and maths labs for kids aged 4 to 10+ | Curio Island`;
   const desc = `Every hands-on lab on Curio Island: colour, chemistry, physics, maths and biology for ages 4 to 10+, in English and Hindi. Free in your browser, no sign-up.`;
   const ld = [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Curio Island labs', numberOfItems: LABS.length,
     itemListElement: LABS.map((l, i) => ({ '@type': 'ListItem', position: i + 1, url: `${BASE}labs/${l.id}/`, name: l.name.en })) }];
@@ -254,7 +254,7 @@ function libraryPage() {
 <main class="lib">
 <section class="hero" style="padding-bottom:10px"><div class="wrap" style="display:block">
 <p class="k">Curio Island · by GroundLearn</p>
-<h1>${LABS.length} hands-on science and maths labs</h1>
+<h1>50+ hands-on science and maths labs</h1>
 <p class="lede">Mix colours, snap atoms, bend light, share ladoos and grow pea plants. Each lab is a short game with levels, a worked example and hints. Pick an age band to see the labs made for it.</p>
 <div class="btns"><a class="btn btn-sun" href="../">▶ Play free in your browser</a><a class="btn btn-line" href="../?lang=hi" lang="hi">▶ हिंदी में खेलो</a></div>
 <p class="mine"><span data-who="Showing progress for {who} in this browser" hidden></span></p>
