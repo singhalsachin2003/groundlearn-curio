@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { LABS, SOON_LABS, type Lab, type Band } from '../src/labs.ts';
 import { EXAMPLES } from '../src/examples.ts';
 import { LAB_PAGES } from '../web/lab-pages.ts';
+import { APP_STORE_ID, APP_STORE_URL, BEACON } from '../web/site-tags.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const game = resolve(here, '..');
@@ -151,6 +152,7 @@ function head(o: { title: string; desc: string; url: string; img: string; depth:
 <meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc)}">
 <meta property="og:url" content="${o.url}"><meta property="og:image" content="${o.img}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">
 <link rel="icon" type="image/png" href="${up}icon-192.png"><link rel="apple-touch-icon" href="${up}icon-180.png">
 <link rel="preload" href="${up}labs/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${up}labs/labs.css">
@@ -168,7 +170,8 @@ function bar(depth: number) {
 
 const footer = (depth: number) => `<footer><div class="wrap"><span>Curio Island by <a href="https://groundlearn.com/">GroundLearn</a>. Free in your browser, no sign-up. Progress stays on this device.</span>
 <span><a href="https://groundlearn.com/curio/privacy/">Privacy</a> · <a href="https://curioisland.groundlearn.com/">About Curio Island</a> · <a href="${'../'.repeat(depth)}labs/">All labs</a></span></div></footer>
-<script src="${'../'.repeat(depth)}labs/labs.js" defer></script></body></html>`;
+<script src="${'../'.repeat(depth)}labs/labs.js" defer></script>
+${BEACON}</body></html>`;
 
 const publisher = { '@type': 'Organization', name: 'GroundLearn', url: 'https://groundlearn.com/' };
 
@@ -228,7 +231,8 @@ ${b === 'explorer' ? '<p class="note">Explorer labs read instructions aloud, and
 <div class="card"><p class="k">For parents and teachers</p>
 <p style="margin:0 0 10px">${b === 'all' ? 'Colour Studio is open to every player, whatever their age band.' : `This lab is in the <strong>${BANDS[b].name}</strong> band (${BANDS[b].ages}). Each player picks a band, and sees only the labs made for it.`}</p>
 <p style="margin:0 0 10px">Curio Island is free in the browser with no sign-up. Progress is saved on this device only. Ads are child-safe and non-personalised, and never appear inside a lab.</p>
-<p class="note" style="margin:0">Part of ${esc(s.place)} on the island. ${esc(countOf(l))} to finish.</p></div>
+<p class="note" style="margin:0">Part of ${esc(s.place)} on the island. ${esc(countOf(l))} to finish.</p>
+<p style="margin:16px 0 0"><a class="btn btn-line btn-small" href="${APP_STORE_URL}">Get the app for iPhone and iPad</a></p></div>
 </div></section>
 
 ${related.length ? `<section class="blk more"><div class="wrap"><h2>More ${esc(s.name.toLowerCase())} labs</h2><div class="cards">${related.map(r => card(r, 2)).join('')}</div></div></section>` : ''}
@@ -256,7 +260,7 @@ function libraryPage() {
 <p class="k">Curio Island · by GroundLearn</p>
 <h1>50+ hands-on science and maths labs</h1>
 <p class="lede">Mix colours, snap atoms, bend light, share ladoos and grow pea plants. Each lab is a short game with levels, a worked example and hints. Pick an age band to see the labs made for it.</p>
-<div class="btns"><a class="btn btn-sun" href="../">▶ Play free in your browser</a><a class="btn btn-line" href="../?lang=hi" lang="hi">▶ हिंदी में खेलो</a></div>
+<div class="btns"><a class="btn btn-sun" href="../">▶ Play free in your browser</a><a class="btn btn-line" href="../?lang=hi" lang="hi">▶ हिंदी में खेलो</a><a class="btn btn-line" href="${APP_STORE_URL}">Get the app for iPhone and iPad</a></div>
 <p class="mine"><span data-who="Showing progress for {who} in this browser" hidden></span></p>
 <div class="filters" role="group" aria-label="Age band">
 <button data-band="all" aria-pressed="true">All ages</button>
