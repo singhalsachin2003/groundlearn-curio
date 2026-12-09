@@ -70,6 +70,13 @@ function webHead(): Plugin {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <style>html,body{background:#141c35;margin:0}#app:empty::before{content:"Loading Curio Island…";display:grid;place-items:center;height:100vh;color:#f6ecd6;font:600 18px system-ui,sans-serif}#seo{text-align:left;padding:24px 16px 40px;color:#f6ecd6;font:16px/1.55 system-ui,sans-serif;-webkit-user-select:text;user-select:text}#seo h1{font-size:26px;line-height:1.2;margin:8px 0 12px}#seo h2{font-size:18px;margin:22px 0 6px;color:#ffd166}#seo p{margin:0 0 12px}#seo ul{margin:0 0 12px;padding-left:20px}#seo a{color:#ffd166}#seo .seo-load{font-weight:600;color:#b9bfd6;margin:0 0 8px}</style><noscript><style>#seo .seo-load{display:none}</style></noscript>
+<script>/* Phones go to the app. Crawlers, home-screen installs and ?web=1 keep the browser game. Android has no Play listing yet: put its URL in ANDROID_APP when it goes live. */
+(function(){try{var IOS_APP='https://apps.apple.com/app/id6838385970',ANDROID_APP='';var ua=navigator.userAgent||'',s=window.sessionStorage;
+if(/[?&]web=1(&|$)/.test(location.search))s.setItem('curio-web','1');
+if(s.getItem('curio-web')==='1'||/bot|crawl|spider|slurp|mediapartners|google-|lighthouse|preview/i.test(ua))return;
+if(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))return;
+var ios=/iPhone|iPod|iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),to=ios?IOS_APP:/Android/.test(ua)?ANDROID_APP:'';
+if(to)location.replace(to)}catch(e){}})();</script>
 <script>window.__CURIO_PLATFORM='web';window.__CURIO_ADS=${!!WEB_ADS.client};window.__CURIO_WEBADS=${JSON.stringify(WEB_ADS)};</script>`)
         .replace('<div id="app"></div>', `<div id="app"><section id="seo">
 <p class="seo-load">Loading Curio Island…</p>
