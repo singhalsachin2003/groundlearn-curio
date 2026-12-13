@@ -190,9 +190,10 @@ function rewardDiff(world: WorldId, oldRaw: string | null, newRaw: string | null
       if (!was.has(item) && !p.disc.includes(key)) { p.disc.push(key); gained += RULES.coins.discovery; notes.push(t('newDiscovery')); moved.add(lab); }
     }
   }
-  if (gained > 0) { addCoins(p, gained); toast(`+${gained} ${t('plusCoins')} · ${notes[0]}`); played(p); if (notes.includes(t('levelDone'))) setTimeout(() => offerDouble(p, gained), 900); }
+  // One toast for everything this save earned (the Curio of the day included), so rewards don't stack over the level's card.
+  const daily = dailyProgress(p, moved);
+  if (gained > 0) { addCoins(p, gained); toast(`+${gained + (daily ? RULES.coins.daily : 0)} ${t('plusCoins')} · ${notes[0]}${daily ? ` · ${t('curioDay')} ✓` : ''}`); played(p); if (notes.includes(t('levelDone'))) setTimeout(() => offerDouble(p, gained), 2700); }
   if (notes.includes(t('levelDone'))) { confetti(reduceMotion, true); fx('win'); } else if (gained > 0) fx('coin'); // side bursts: keep the quiz in the middle clear
-  if (dailyProgress(p, moved)) setTimeout(() => toast(`+${RULES.coins.daily} ${t('plusCoins')} · ${t('curioDay')} ✓`), 700);
   refreshPills();
 }
 
@@ -391,7 +392,14 @@ function offerDouble(p: Profile, n: number) {
   clearChip(); if (n < RULES.doubleMin || !canDouble(p)) return;
   const b = document.createElement('button'); b.className = 'btn primary dbl-chip'; b.textContent = t('dblBtn').replace('{n}', String(n)); dblChip = b;
   b.onclick = () => doubleCoins(p, n, b, clearChip);
-  $('#app').appendChild(b); setTimeout(() => { if (dblChip === b && !b.disabled) clearChip(); }, 12000);
+  $('#app').appendChild(b); setTimeout(() => { if (dblChip === b && !b.disabled) clearChip(); }, 8000);
+  // It sits over the lab's mission card, so it goes as soon as the player taps on in the lab (Next level, the next move).
+  // Answering the level's bonus question doesn't count as moving on.
+  try {
+    const d = frame?.contentDocument;
+    const off = (e: Event) => { if ((e.target as Element | null)?.closest?.('.qopts, .qopt')) return; d?.removeEventListener('pointerdown', off, true); if (dblChip === b && !b.disabled) clearChip(); };
+    d?.addEventListener('pointerdown', off, true);
+  } catch { /* the world is closing */ }
 }
 
 function chestSheet() {
@@ -424,9 +432,10 @@ function hub() {
   setOutfit(p.wear);
   closeSheet();
   const dl = dailyFor(p), dt = dl ? dailyText(dl, getLang()) : null;
-  const daily = !dt ? `<div class="daily card"><span class="dic">🏆</span><div class="dtx"><small>${t('curioDay')}</small><p>${t('dailyAllDone')}</p></div></div>`
-    : `<div class="daily card ${dl!.done ? 'done' : ''}"><span class="dic">${dt.icon}</span><div class="dtx"><small>${t('curioDay')} · ${esc(dt.who)}</small><p>${dl!.done ? t('dailyDone') : esc(dt.ask)}</p></div>
-       ${dl!.done ? '<span class="tick">✓</span>' : `<button class="btn primary" data-lab="${dt.lab.id}">${dt.lab.icon} ${t('go')}</button>`}</div>`;
+  // The card shows only while today's ask is open. Once it is done (or every lab is finished) it leaves the hub:
+  // the reward toast already said "Curio of the day ✓", and a finished card only takes room.
+  const daily = dt && !dl!.done ? `<div class="daily card"><span class="dic">${dt.icon}</span><div class="dtx"><small>${t('curioDay')} · ${esc(dt.who)}</small><p>${esc(dt.ask)}</p></div>
+       <button class="btn primary" data-lab="${dt.lab.id}">${dt.lab.icon} ${t('go')}</button></div>` : '';
   $('#screen').innerHTML = `
     <div class="hub3d">
       <header class="topbar">
@@ -698,7 +707,8 @@ function refreshPills() {
   const c = `<i class="coin" aria-hidden="true"></i>${p.coins}`;
   const h = `❤️ ${p.hearts}${p.hearts < RULES.maxHearts ? `<small>${mmss(msToNextHeart(p))}</small>` : ''}`;
   document.querySelectorAll('#hCoins,#wCoins').forEach(e => { const up = e.getAttribute('data-n') !== null && +e.getAttribute('data-n')! < p.coins; e.innerHTML = c; e.setAttribute('data-n', String(p.coins)); e.setAttribute('aria-label', `${t('coins')}: ${p.coins}`); if (up) { e.classList.remove('bump'); void (e as HTMLElement).offsetWidth; e.classList.add('bump'); } });
-  document.querySelectorAll('#hHearts,#wHearts').forEach(e => { e.innerHTML = h; e.setAttribute('aria-label', `${t('hearts')}: ${p.hearts}`); });
+  // Explorers (4 to 7) never lose hearts, so a hearts counter would only puzzle them.
+  document.querySelectorAll<HTMLElement>('#hHearts,#wHearts').forEach(e => { e.hidden = p.band === 'explorer'; e.innerHTML = h; e.setAttribute('aria-label', `${t('hearts')}: ${p.hearts}`); });
   const live = document.getElementById('ohTimer'); if (live) live.textContent = p.hearts > 0 ? '' : mmss(msToNextHeart(p));
   if (p.hearts > 0) lastOut = 0; // got a heart back: the next time they run out, show the sheet again
   if (p.hearts > 0 && $('#sheet').dataset.kind === 'out') closeSheet();
@@ -1000,6 +1010,9 @@ function closeSheet() { const w = $('#sheet'); if (!w) return; w.hidden = true; 
 export function toast(msg: string, kind: '' | 'bad' = '') {
   const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg;
   if (!kind && msg.includes(t('levelDone'))) { el.classList.add('lion'); el.insertAdjacentHTML('afterbegin', mascot('cheer')); }
-  const box = $('#toasts'); box.classList.toggle('inworld', !!current); box.appendChild(el);
+  const box = $('#toasts'); box.classList.toggle('inworld', !!current);
+  // At most two at a time: a pile of toasts covered the level-complete card and its buttons.
+  while (box.children.length >= 2) box.firstElementChild!.remove();
+  box.appendChild(el);
   setTimeout(() => el.classList.add('out'), 2200); setTimeout(() => el.remove(), 2700);
 }

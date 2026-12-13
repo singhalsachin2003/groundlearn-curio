@@ -23,7 +23,7 @@ const BANDS: Record<Band, { name: string; hi: string; ages: string; min: number;
   inventor: { name: 'Inventor', hi: 'आविष्कारक', ages: 'ages 10+', min: 10, max: 14 },
 };
 const SUBJECTS: Record<Lab['subject'], { name: string; hi: string; color: string; place: string }> = {
-  colour: { name: 'Colour', hi: 'रंग', color: '#ff5fa2', place: 'Kesar\'s Colour Studio' },
+  colour: { name: 'Colour', hi: 'रंग', color: '#ff5fa2', place: 'Kavya\'s Colour Studio' },
   chem: { name: 'Chemistry', hi: 'रसायन', color: '#f39a00', place: 'Amma Jaya\'s Kitchen' },
   phy: { name: 'Physics', hi: 'भौतिकी', color: '#1b9fe0', place: 'Raju\'s Workshop Yard' },
   math: { name: 'Maths', hi: 'गणित', color: '#2fa865', place: 'Gauri\'s Garden' },

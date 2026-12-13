@@ -514,8 +514,10 @@ var MOUNT = {};
 MOUNT.matter = function (lv) {
   var W = 340, H = 200, N = 40;
   $('stage').innerHTML = '<canvas id="cv" width="' + W + '" height="' + H + '"></canvas>'; var cv = $('cv'), g = cv.getContext('2d');
-  $('ctrl').innerHTML = range('tmp', HI ? 'तापमान' : 'Temperature', -20, 120, 1, -10) + '<div class="row"><span class="state" id="st"></span><span class="note" id="nt"></span></div>';
-  var ps = [], sawGas = false, running = true, state = 'solid', t = -10, touched = false;
+  /* Curio app: start away from the goal ("Freeze it" used to open on ice already, so any nudge of the slider solved it). */
+  var t0 = lv.goal === 'liquid' || lv.goal === 'melt' ? -10 : 25;
+  $('ctrl').innerHTML = range('tmp', HI ? 'तापमान' : 'Temperature', -20, 120, 1, t0) + '<div class="row"><span class="state" id="st"></span><span class="note" id="nt"></span></div>';
+  var ps = [], sawGas = false, running = true, state = stateOf(t0), t = t0, touched = false;
   $('tmp').addEventListener('input', function () { touched = true; });
   for (var i = 0; i < N; i++) { var c = i % 8, r = (i / 8) | 0; ps.push({ hx: 40 + c * 36, hy: 70 + r * 30, x: 40 + c * 36, y: 70 + r * 30, vx: Math.random() - .5, vy: Math.random() - .5 }); }
   function stateOf(v) { return v < 0 ? 'solid' : v < 100 ? 'liquid' : 'gas'; }
