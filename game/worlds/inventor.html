@@ -388,7 +388,8 @@ var LV_BOOT = {};
 function goHome() { var c = window.curio; if (c && c.home) c.home(); }
 function lvGate(lab, i) { var c = window.curio, r = c && c.levelOpen ? c.levelOpen(lab, i) : i, booted = LV_BOOT[lab]; LV_BOOT[lab] = 1; return r !== i && booted ? -1 : r; }
 function findGate(lab, have) { var c = window.curio; return !(c && c.findOpen) || c.findOpen(lab, have); }
-// Tries: labs with no questions still have a goal. Curio app: every miss costs a heart, like a wrong answer (no free tries); too many moves in the move-budget labs also cost one.
+// Tries: labs with no questions still have a goal. Curio app: every miss costs a heart, like a wrong answer (no free tries). In the move-budget labs, moves past the free budget are
+// wrong attempts too: one heart every few extra moves (every 3, or every 2 in Graphs, where each step is one tap).
 const TRIES = {};
 // Curio app: "Show me" plays a level's solution. While it runs, moves cost nothing.
 let SHOWING = false;
@@ -401,7 +402,7 @@ function miss(lab) {
 }
 function budget(lab, lvl, free, every) {
   if (!CURIO || SHOWING) return; const k = lab + ':b' + lvl, n = TRIES[k] = (TRIES[k] || 0) + 1;
-  if (n === free) toast('Try to finish soon. Too many moves will cost a heart.');
+  if (n === free) toast('Your free moves are used up. Extra moves now cost hearts.');
   if (n > free && (n - free) % every === 0 && CURIO.canAnswer()) CURIO.answer(false, lab);
 }
 window.__tries = { miss, budget }; // test hook
@@ -1681,7 +1682,7 @@ games.light = (function () {
   }
   function turn(k, dd) {
     if (k < 0 || L.mirrors[k].lock || modalOpen) return;
-    angs[k] = ((angs[k] + dd) % 180 + 180) % 180; moves++; sfx.click(); if (!solvedNow) budget('light', li, (par || 6) + 8, 6);
+    angs[k] = ((angs[k] + dd) % 180 + 180) % 180; moves++; sfx.click(); if (!solvedNow) budget('light', li, (par || 6) + 8, 3);
     const g = mirrors[k], from = g.rotation.y, to = -rad(angs[k]);
     retrace();
     if (!reduce) { let d = to - from; while (d > Math.PI / 2) d -= Math.PI; while (d < -Math.PI / 2) d += Math.PI; g.rotation.y = from; tween(160, q => { g.rotation.y = from + d * q; }, () => { g.rotation.y = to; }); }
@@ -1816,7 +1817,7 @@ games.graph = (function () {
   function setM(v) { const nv = clamp(Math.round(v * 2) / 2, -3, 3); if (nv === m) return; m = nv; $('gmIn').value = m; update0(); }
   function setC(v) { const nv = clamp(Math.round(v * 2) / 2, -4, 6); if (nv === c) return; c = nv; $('gcIn').value = c; update0(); }
   // A slider drag fires many steps; count it as one move when the finger lifts.
-  const graphMove = () => { if (!solved) budget('graph', li, 8, 4); };
+  const graphMove = () => { if (!solved) budget('graph', li, 8, 2); };
   function update0() {
     placeLine(line, m, c, 0.15);
     gems.forEach((g, j) => { const on = onLine(G.gems[j]); g.material.color.set(on ? 0xffb423 : 0x8a3fd1); g.material.emissive.set(on ? 0x6a4500 : 0x000000); });
@@ -2056,7 +2057,7 @@ games.circuit = (function () {
       case 'indep': { const A = byLabel('A'), B = byLabel('B'); const main = comps[1] && PART[comps[1].t].R !== undefined && isFinite(PART[comps[1].t].R); if (A && B && main && !sol.short) { if (lit(A) && !lit(B)) seen.a = 1; if (!lit(A) && lit(B)) seen.b = 1; } ok = seen.a && seen.b; break; }
       case 'fix': ok = sol.bulbs.length && sol.bulbs.every(lit) && !sol.short; break;
     }
-    if (ok && !solved) { solved = true; win(); } else if (!ok && !solved) budget('circuit', li, 14, 6);
+    if (ok && !solved) { solved = true; win(); } else if (!ok && !solved) budget('circuit', li, 14, 3);
   }
   function win() {
     P.circDone[li] = true; persist(); sfx.tada();
@@ -3021,7 +3022,7 @@ games.balance = (function () {
     return '';
   }
   function afterChange(forcedNote) {
-    if (!won) budget('balance', bi, 14, 6);
+    if (!won) budget('balance', bi, 14, 3);
     if (balanced()) {
       const last = work[work.length - 1].c;
       if (eqStr(last) !== eqStr(cur)) { work.push({ c: clone(cur), note: forcedNote || noteFrom(last, cur) }); if (!forcedNote) sfx.ok(); }

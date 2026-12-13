@@ -332,7 +332,8 @@ var LV_BOOT = {};
 function goHome() { var c = window.curio; if (c && c.home) c.home(); }
 function lvGate(lab, i) { var c = window.curio, r = c && c.levelOpen ? c.levelOpen(lab, i) : i, booted = LV_BOOT[lab]; LV_BOOT[lab] = 1; return r !== i && booted ? -1 : r; }
 function findGate(lab, have) { var c = window.curio; return !(c && c.findOpen) || c.findOpen(lab, have); }
-// Tries: labs with no questions still have a goal. Curio app: every miss costs a heart, like a wrong answer (no free tries); too many moves in the move-budget labs also cost one.
+// Tries: labs with no questions still have a goal. Curio app: every miss costs a heart, like a wrong answer (no free tries). In the move-budget labs, moves past the free budget are
+// wrong attempts too: one heart every few extra moves (every 3, or every 2 in Graphs, where each step is one tap).
 const TRIES = {};
 // Curio app: "Show me" plays a level's solution. While it runs, moves cost nothing.
 let SHOWING = false;
@@ -345,7 +346,7 @@ function miss(lab) {
 }
 function budget(lab, lvl, free, every) {
   if (!CURIO || SHOWING) return; const k = lab + ':b' + lvl, n = TRIES[k] = (TRIES[k] || 0) + 1;
-  if (n === free) toast('Try to finish soon. Too many moves will cost a heart.');
+  if (n === free) toast('Your free moves are used up. Extra moves now cost hearts.');
   if (n > free && (n - free) % every === 0 && CURIO.canAnswer()) CURIO.answer(false, lab);
 }
 window.__tries = { miss, budget }; // test hook
@@ -731,7 +732,7 @@ games.kitchen = (function () {
     paint();
   }
   function renderGuess() {
-    const el = $('kGuess'); el.innerHTML = '<span class="lbl">Guess first, if you like:</span>' + GUESS.map(([id, t]) => `<button class="btn${guess === id ? ' on' : ''}" data-g="${id}">${t}</button>`).join('');
+    const el = $('kGuess'); el.innerHTML = '<span class="lbl">Guess first (a wrong guess costs a heart):</span>' + GUESS.map(([id, t]) => `<button class="btn${guess === id ? ' on' : ''}" data-g="${id}">${t}</button>`).join('');
     el.querySelectorAll('button').forEach(b => b.onclick = () => { guess = guess === b.dataset.g ? null : b.dataset.g; sfx.click(); renderGuess(); });
   }
   function renderUI() {
@@ -924,7 +925,7 @@ games.mirror = (function () {
     const cur = placed.get(k);
     if (!cur) { if (placed.size >= L.max) { toast('No mirrors left. Tap a mirror to take it back.'); sfx.no(); return; } placed.set(k, '/'); }
     else if (cur === '/') placed.set(k, '\\'); else placed.delete(k);
-    if (!won) budget('mirror', li, 14, 6);
+    if (!won) budget('mirror', li, 14, 3);
     sfx.click(); retrace();
   }
   function tap(ray) {

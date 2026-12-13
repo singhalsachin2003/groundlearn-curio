@@ -322,6 +322,28 @@ const S = {
 const persist = () => store.set('curio-colour-v1', { found:[...S.found], mode:S.mode, lang:S.lang, sound:S.sound });
 const tx = k => T[S.lang][k];
 const nm = d => d[S.lang] || d.en;
+/* Curio app: in the Explorer band (ages 4 to 7, not reading yet) the studio says its asks aloud, like the Explorer labs:
+   the recorded voice where a line exists (the Explorer Colour Mixing lab recorded "Make orange!" and friends), the device's
+   voice otherwise. Tapping Kavya's card says it again. Follows the island's read-aloud and sound settings. */
+let voice = null, saidGoal = '';
+function say(en, hi) {
+  try {
+    const P = window.parent;
+    if (S.mode !== 'explorer' || !S.sound || (P && P.curioVoiceOn && !P.curioVoiceOn())) return;
+    const text = S.lang === 'hi' ? hi : en, src = P && P.curioVO && P.curioVO[S.lang + ':' + text];
+    if (voice) { voice.pause(); voice = null; }
+    if (src) { voice = new Audio(src); const pr = voice.play(); if (pr && pr.catch) pr.catch(() => {}); return; }
+    if (!window.speechSynthesis) return;
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = S.lang === 'hi' ? 'hi-IN' : 'en-IN'; u.rate = 0.85; u.pitch = 1.15; speechSynthesis.speak(u);
+  } catch (e) {}
+}
+const SAY_NAME = { navy: 'dark blue', lime: 'lime green' };
+function sayGoal(id) {
+  const d = D[id]; if (!d) return;
+  if (d.mystery) { const after = t => { const x = t.split(': ').pop(); return x.charAt(0).toUpperCase() + x.slice(1); }; say(after(d.goal.en), after(d.goal.hi)); return; }
+  if (d.kind === 'light') { say('Make ' + d.en.toLowerCase() + '!', d.hi + ' बनाओ!'); return; }
+  say('Make ' + (SAY_NAME[id] || d.en.toLowerCase()) + '!', d.hi + ' रंग बनाओ!');
+}
 
 /* ---------- Sound ---------- */
 let AC = null;
@@ -571,7 +593,7 @@ function wash() {
    is not ticked off, and adding a paint or torch the asked-for colour does not use is a wrong try: it costs a heart like a wrong
    answer (the island never takes hearts from the Explorer band). Once every colour on a bench is found, mixing is free play. */
 let wrongBowl = false;
-function wrongTry(msg) { toast(msg); sfx.no(); const c = window.curio; if (c && c.canAnswer && c.canAnswer()) c.answer(false, 'colour'); }
+function wrongTry(msg) { toast(msg); sfx.no(); say('Hmm, nothing special. Try again!', 'हम्म, कुछ ख़ास नहीं हुआ। फिर से करो!'); const c = window.curio; if (c && c.canAnswer && c.canAnswer()) c.answer(false, 'colour'); }
 function checkPaint(p) {
   const goal = PAINT_GOALS.find(id => !S.found.has(id)) || null; // the paint goal, even if a drop lands just after a switch to the light wall
   if (goal && p && !wrongBowl && !D[goal].recipe[p]) { wrongBowl = true; wrongTry(tx('noPaint').replace('{p}', S.lang === 'hi' ? PIG[p].hi : PIG[p].en.toLowerCase())); return; }
@@ -630,6 +652,7 @@ function renderGoal() {
     el.classList.toggle('done', !left); return;
   }
   const d = D[id];
+  if (saidGoal !== id) { saidGoal = id; setTimeout(() => { if (!S.modalOpen) sayGoal(id); }, 600); }
   if (d.mystery) { sw.style.background = 'var(--soft)'; sw.textContent = '?'; }
   else if (d.kind === 'light') { sw.style.background = `radial-gradient(circle, ${swatchCSS(d)} 45%, #15132a 47%)`; sw.textContent = ''; }
   else { sw.style.background = swatchCSS(d); sw.textContent = ''; }
@@ -685,6 +708,7 @@ function showDiscovery(d, wasGoal) {
   if (wasGoal && d.kind === 'paint') html += `<div class="goalnote">${tx('goalDone')}</div>`;
   html += `<button class="btn primary" id="keepBtn">${tx('keep')}</button>`;
   $('discModal').innerHTML = html; $('discOverlay').hidden = false; S.modalOpen = true;
+  if (wasGoal) say('Well done!', 'शाबाश!');
   $('keepBtn').focus();
   $('keepBtn').onclick = closeOverlays;
 }
@@ -703,7 +727,8 @@ function showJournal() {
     <footer>${tx('foot')}</footer>`;
   $('jOverlay').hidden = false; S.modalOpen = true; $('jClose').onclick = closeOverlays; $('jClose').focus();
 }
-function closeOverlays() { $('discOverlay').hidden = true; $('jOverlay').hidden = true; S.modalOpen = false; }
+function closeOverlays() { const was = S.modalOpen; $('discOverlay').hidden = true; $('jOverlay').hidden = true; S.modalOpen = false; if (was && currentGoal()) sayGoal(currentGoal()); }
+$('goal').addEventListener('click', () => { const id = currentGoal(); if (id) sayGoal(id); });
 ['discOverlay','jOverlay'].forEach(id => $(id).addEventListener('click', e => { if (e.target.id === id) closeOverlays(); }));
 
 /* ---------- Scene switch (lights dim for the light wall) ---------- */

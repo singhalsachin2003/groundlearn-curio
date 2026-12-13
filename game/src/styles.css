@@ -306,7 +306,9 @@ s.was{text-decoration-thickness:2px;opacity:.7;font-weight:600;margin-right:2px}
 .ward-lion{width:96px;height:116px;flex:none;position:sticky;top:0;background:linear-gradient(160deg,#bfe9ff,#7fd0c9);border:2px solid var(--ink);border-radius:16px;padding:14px 4px 2px;box-sizing:border-box}
 .ward-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;flex:1;min-width:0}
 .wear{display:flex;flex-direction:column;align-items:center;gap:1px;border:2px solid #d8cfb8;border-radius:12px;background:#fff;padding:4px 2px 5px;cursor:pointer;min-height:92px;font:inherit;color:var(--ink)}
-.wear .wi{width:50px;height:46px;overflow:hidden;display:block}.wear .wi .mascot{width:50px;height:60px;margin-top:6px}
+.wear .wi{width:56px;height:48px;overflow:hidden;display:block;border-radius:8px;background:linear-gradient(160deg,#e6f6ff,#c9ece8)}
+/* Zoomed on the part of Sheru the item goes on, so a bow tie or glasses can be seen. */
+.wear .wi .mascot{width:96px;height:115px;margin:-6px 0 0 -20px}.wear .wi.face .mascot{margin-top:-26px}.wear .wi.neck .mascot{margin-top:-50px}
 .wear small{font-size:11px;font-weight:700;line-height:1.1;text-align:center}
 .wear em{font-style:normal;font-size:12px;font-weight:800;display:flex;align-items:center;gap:2px}
 .wear.got{border-color:#3f9f5a;background:#f1fbf3}.wear.got[aria-pressed="true"]{background:#fff1bf;border-color:var(--ink);box-shadow:0 2px 0 var(--ink)}

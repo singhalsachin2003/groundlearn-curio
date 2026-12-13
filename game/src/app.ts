@@ -106,6 +106,7 @@ export function start(el: HTMLElement) {
   });
 
   (window as unknown as Record<string, unknown>).curioSetVoice = (v: boolean) => { if ((S.voice !== false) !== v) { S.voice = v; saveShell(); } };
+  (window as unknown as Record<string, unknown>).curioVoiceOn = () => S.voice !== false; // Colour Studio reads aloud for Explorers
   (window as unknown as Record<string, unknown>).curioWorld = {
     canAnswer(): boolean {
       const p = active(); if (!p) return true; regen(p);
@@ -434,8 +435,10 @@ function hub() {
   const dl = dailyFor(p), dt = dl ? dailyText(dl, getLang()) : null;
   // The card shows only while today's ask is open. Once it is done (or every lab is finished) it leaves the hub:
   // the reward toast already said "Curio of the day ✓", and a finished card only takes room.
-  const daily = dt && !dl!.done ? `<div class="daily card"><span class="dic">${dt.icon}</span><div class="dtx"><small>${t('curioDay')} · ${esc(dt.who)}</small><p>${esc(dt.ask)}</p></div>
-       <button class="btn primary" data-lab="${dt.lab.id}">${dt.lab.icon} ${t('go')}</button></div>` : '';
+  // Explorers can't read the ask yet: they get the lab's own picture and short name, and the big Go.
+  const young = p.band === 'explorer';
+  const daily = dt && !dl!.done ? `<div class="daily card"><span class="dic">${young ? dt.lab.icon : dt.icon}</span><div class="dtx"><small>${t('curioDay')}${young ? '' : ` · ${esc(dt.who)}`}</small><p>${esc(young ? dt.lab.name[getLang()] : dt.ask)}</p></div>
+       <button class="btn primary" data-lab="${dt.lab.id}">${young ? '▶' : dt.lab.icon} ${t('go')}</button></div>` : '';
   $('#screen').innerHTML = `
     <div class="hub3d">
       <header class="topbar">
@@ -805,8 +808,8 @@ function journal() {
   const badges = `<div class="badges">${zs.map(z => bg[z.id] === 3 ? `<button class="bdg cert-btn" data-cert="${z.id}"><b>🥇</b><small>${esc(z.label)}</small><em>📜 ${t('certOpen')}</em></button>` : `<span class="bdg ${bg[z.id] ? '' : 'off'}"><b>${bg[z.id] ? BADGE_ICON[bg[z.id]] : '🏅'}</b><small>${esc(z.label)}</small></span>`).join('')}</div>`;
   const ownW = p.wearOwn || [], wearing = p.wear || {};
   const wardrobe = `<div class="wardrobe"><div class="ward-lion" id="jLion">${mascot('happy', '', wearing)}</div><div class="ward-items">${WEAR.map(w => ownW.includes(w.id)
-    ? `<button class="wear got" data-wear="${w.id}" aria-pressed="${wearing[w.slot] === w.id}"><span class="wi">${mascot('happy', '', { [w.slot]: w.id })}</span><small>${esc(nm(w))}</small></button>`
-    : `<button class="wear" data-wear="${w.id}"><span class="wi">${mascot('happy', '', { [w.slot]: w.id })}</span><small>${esc(nm(w))}</small><em>${w.streak ? `🔥 ${w.streak}` : `<i class="coin" aria-hidden="true"></i>${w.cost}`}</em></button>`).join('')}</div></div>`;
+    ? `<button class="wear got" data-wear="${w.id}" aria-pressed="${wearing[w.slot] === w.id}"><span class="wi ${w.slot}">${mascot('happy', '', { [w.slot]: w.id })}</span><small>${esc(nm(w))}</small></button>`
+    : `<button class="wear" data-wear="${w.id}"><span class="wi ${w.slot}">${mascot('happy', '', { [w.slot]: w.id })}</span><small>${esc(nm(w))}</small><em>${w.streak ? `🔥 ${w.streak}` : `<i class="coin" aria-hidden="true"></i>${w.cost}`}</em></button>`).join('')}</div></div>`;
   const own = stickersOf(p);
   const book = `<div class="stickers">${STICKERS.map(st => own.includes(st) ? `<span class="stk got">${st}</span>` : `<button class="stk" data-stk="${st}" aria-label="${t('stickerBuy')}"><b>${st}</b><small><i class="coin" aria-hidden="true"></i>${STICKER_COST}</small></button>`).join('')}</div>`;
   const streak = streakOf(p);
@@ -999,16 +1002,30 @@ function parentCorner() {
 /* =================================================================== sheets and toasts */
 function sheet(kind: string, html: string) {
   const w = $('#sheet'), s = $('.sheet', w);
+  if (w.hidden) holdToasts();
   w.dataset.kind = kind; s.innerHTML = html; w.hidden = false; syncBanner(!$('#islandHost').hidden);
   s.querySelectorAll<HTMLElement>('[data-close]').forEach(b => b.onclick = () => closeSheet());
   // A tap that opened this sheet also sends a click to whatever is now under the finger. Ignore it.
   const opened = Date.now();
   w.onclick = e => { if (e.target === w && Date.now() - opened > 500) closeSheet(); };
 }
-function closeSheet() { const w = $('#sheet'); if (!w) return; w.hidden = true; w.dataset.kind = ''; syncBanner(!$('#islandHost').hidden); }
+function closeSheet() { const w = $('#sheet'); if (!w) return; const was = !w.hidden; w.hidden = true; w.dataset.kind = ''; syncBanner(!$('#islandHost').hidden); if (was) replayToasts(); }
+
+/** Toasts showing when a sheet opens would sit over its title: they wait, and show again when the sheet closes (if still fresh). */
+let held: { msg: string; at: number }[] = [];
+function holdToasts() {
+  const box = document.getElementById('toasts'); if (!box) return;
+  // Warnings ("Lost a heart") are about that moment, and the sheet that follows explains it: only good news waits.
+  box.querySelectorAll<HTMLElement>('.toast:not(.out):not(.bad)').forEach(el => held.push({ msg: el.dataset.msg || el.textContent || '', at: Date.now() }));
+  box.innerHTML = '';
+}
+function replayToasts() {
+  const fresh = held.filter(h => Date.now() - h.at < 10_000).slice(-2); held = [];
+  fresh.forEach(h => toast(h.msg));
+}
 
 export function toast(msg: string, kind: '' | 'bad' = '') {
-  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg;
+  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg; el.dataset.msg = msg;
   if (!kind && msg.includes(t('levelDone'))) { el.classList.add('lion'); el.insertAdjacentHTML('afterbegin', mascot('cheer')); }
   const box = $('#toasts'); box.classList.toggle('inworld', !!current);
   // At most two at a time: a pile of toasts covered the level-complete card and its buttons.
