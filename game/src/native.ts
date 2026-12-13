@@ -12,6 +12,8 @@ export type ToNative =
   | { t: 'restore' }
   | { t: 'openUrl'; url: string }
   | { t: 'share'; text: string; png?: string }
+  /** Ask the store for its own rating prompt (the system decides whether it actually shows). */
+  | { t: 'review' }
   | { t: 'exit' };
 
 export type FromNative =

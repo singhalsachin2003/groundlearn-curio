@@ -65,6 +65,9 @@ export interface Shell {
   parentEmail?: 'given' | 'skipped';
   /** When the free 7-day trial ends (ms since 1970), as the store reports it; 0 or missing = never started. iOS only. */
   trialEnd?: number;
+  /** Store rating prompts asked for so far, and when the last one was (ms since 1970). */
+  reviewAsks?: number;
+  reviewAt?: number;
 }
 
 /** Tunable numbers from the plan. Change here, nowhere else. */
@@ -90,6 +93,9 @@ export const RULES = {
   /** iOS (Apple Kids Category) is lighter: full-screen ads only after a finished level, further apart, fewer per session; no banner, no double-coins ad. */
   adsIos: { levelGapSec: 300, maxPerSession: 4 },
   /** Free version (iOS until the island is unlocked or during the trial): levels per lab, and discoveries per discovery lab. */
+  /** Store rating prompt: only once the players on this device have finished this many levels in all, at most
+   * this many times ever, this many days apart, and only when a grown-up opens Parent Corner (behind the parent check). */
+  review: { minLevels: 8, maxAsks: 3, gapDays: 120 },
   freeLevels: 2,
   freeFinds: 5,
 };

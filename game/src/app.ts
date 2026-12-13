@@ -455,7 +455,7 @@ function hub() {
   $('#hCoins').onclick = () => coinsInfo();
   $('#hHearts').onclick = () => heartsInfo();
   $('#hJournal').onclick = () => journal();
-  $('#hParent').onclick = () => gate(parentCorner);
+  $('#hParent').onclick = () => gate(() => { parentCorner(); maybeAskReview(); });
   $('#hAll').onclick = () => allWorkshops();
   $('#hRules').onclick = () => rules();
   const full = document.getElementById('hFull'); if (full) full.onclick = () => toggleFullscreen();
@@ -936,6 +936,19 @@ function reportProblem(labId = lastLabId) {
     send({ t: 'openUrl', url: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Curio Island: ${t(kind)}${lab ? ` (${lab.name.en})` : ''}`)}&body=${encodeURIComponent(body)}` });
     toast(`✉️ ${t('bugOpened')}`);
   };
+}
+
+/** The store's rating prompt, asked for only when a grown-up has passed the parent check into Parent Corner, after real
+ * play (several finished levels), rarely and a few times at most. The child never sees it. The store itself may still
+ * decide not to show it (both stores cap how often it appears). In a browser there is no store, so nothing happens. */
+function maybeAskReview() {
+  if (!inApp) return;
+  const r = RULES.review, asks = S.reviewAsks || 0, now = Date.now();
+  if (asks >= r.maxAsks || (S.reviewAt && now - S.reviewAt < r.gapDays * 86_400_000)) return;
+  if (S.profiles.reduce((n, p) => n + Object.keys(p.levels).length, 0) < r.minLevels) return;
+  S.reviewAsks = asks + 1; S.reviewAt = now; saveShell();
+  // A moment after the corner opens, so the grown-up sees where they are first.
+  setTimeout(() => { if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') send({ t: 'review' }); }, 1500);
 }
 
 function parentCorner() {
