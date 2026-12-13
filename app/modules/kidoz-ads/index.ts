@@ -7,6 +7,8 @@ export interface KidozAdsModule {
   loadInterstitial(): Promise<void>;
   showInterstitial(): Promise<boolean>;
   showRewarded(): Promise<boolean>;
+  /** Kidoz's reason for the last failure, or '' if nothing has gone wrong. */
+  lastError(): string;
 }
 
 export default requireOptionalNativeModule<KidozAdsModule>('KidozAds');
