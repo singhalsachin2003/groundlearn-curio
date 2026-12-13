@@ -1,0 +1,81 @@
+# Next build (iOS 0.2.2 and Android 9)
+
+Everything here is on the `store-review-prompt` branch. Merge it to `main` and build both apps once Kidoz has
+answered about the missing iOS ads (email sent to sdk@kidoz.net on 13 Dec 2026).
+
+## In the build
+
+| Change | iOS | Android | Checked |
+|---|---|---|---|
+| Store rating prompt, only when a grown-up opens Parent Corner after 8+ finished levels; 3 times ever, 120 days apart | ✓ | ✓ | Browser check of all six cases |
+| Kidoz keeps its own reason when no ad comes; it shows as "last ad problem: …" in Parent Corner → Report a problem | ✓ | – | Browser check; the Swift is first compiled by the build |
+| Kidoz tries to start again if it could not start at launch (before, one failed start meant no ads until the app restarted) | ✓ | – | Build |
+| A reward ad gets 20 seconds to arrive instead of 15 | ✓ | – | Build |
+| The App Store lists Hindi as well as English | ✓ | – | Trial prebuild: en.lproj and hi.lproj |
+| The phone's Reduce Motion setting stops every bounce, bob and pop in the shell, and the hint wiggles in two labs | ✓ | ✓ | Browser check: 4 moving things → 0 |
+
+## Waiting on
+
+- **Kidoz's answer.** If they ask for SDK 11.0.0, that version ships only through Swift Package Manager, so the
+  CocoaPods dependency in `app/modules/kidoz-ads/ios/KidozAds.podspec` has to change before the build.
+
+## After the build
+
+1. **Test on the iPhone:** tap "Show me" or "Watch an ad" a few times. If no ad comes, send a report from Parent
+   Corner → Report a problem; the email's last line says why.
+2. **App Store Connect → App Accessibility:** declare **Reduced Motion** for iPhone and iPad (only once this build
+   is live).
+3. **App Store Connect → new version 0.2.2:** add Hindi as a localisation and paste the Hindi text below; paste the
+   What's New text.
+4. **Play Console:** the Hindi listing and five English listing updates are saved, not sent. Send them once
+   production release 8 is approved (sending earlier restarts that review).
+
+## What's New text
+
+**English**
+> Smoother on every phone: fewer moving effects when Reduce Motion is on, and better ad loading on iPhone.
+
+**Hindi**
+> हर फ़ोन पर और बेहतर: "मोशन कम करें" चालू होने पर कम हिलती-डुलती चीज़ें, और iPhone पर विज्ञापन बेहतर लोड होते हैं।
+
+## App Store text in Hindi (paste when adding the Hindi localisation)
+
+**Name** (30 max): Curio Island: विज्ञान और गणित
+
+**Subtitle** (30 max): 50+ लैब, 4–12 साल के बच्चे
+
+**Description**
+
+Curio Island में हर इमारत एक करके-सीखो लैब है। रंग मिलाओ, परमाणु जोड़ो, शीशों से रोशनी उछालो, सर्किट बनाओ, सिक्के गिनो और मटर के पौधे उगाओ, और तुम्हारा साथी है शेरू शेर। 4 से 12 साल के बच्चों के लिए, हिंदी और अंग्रेज़ी में।
+
+तीन उम्र, अलग-अलग खेल
+हर खिलाड़ी अपनी उम्र चुनता है और सिर्फ़ उसी के लिए बनी लैब देखता है।
+• खोजी (4–7 साल): पढ़कर सुनाने वाली आवाज़, बड़ी तस्वीरें, और हारने का कोई डर नहीं। फ़िज़ किचन, सी-सॉ के जानवर, बल्ब जलाओ, घड़ी का समय, रंग मिलाओ और बहुत कुछ।
+• जुगाड़ू (7–10 साल): सोचने वाली पहेलियाँ। परमाणु जोड़ो, शीशों की भूलभुलैया, मटर का संकरण, लड्डू वाली भिन्न, पाँच इंद्रियाँ, पौधे के भाग, सिक्के और छुट्टे और बहुत कुछ।
+• आविष्कारक (10+ साल): असली विज्ञान और गणित। 3D में अणु बनाओ, प्रक्षेप्य छोड़ो, सर्किट जोड़ो, समीकरण संतुलित करो, और पाइथागोरस, कोशिका और चाँद को जानो।
+
+पाँच विषयों की 50+ लैब
+रंग, रसायन, भौतिकी, गणित और जीव विज्ञान, हर एक टापू के अपने कोने में।
+
+सीखने के लिए बनाया गया
+• हर लैब से पहले हल किया हुआ उदाहरण, और हर लेवल पर एक संकेत
+• सर्किट का चित्र वाला रूप, लेवल के बाद क्विज़, और बड़े बच्चों के लिए असली सूत्र
+• सब कुछ हिंदी और अंग्रेज़ी में
+• रोज़ का खज़ाना, "आज की जिज्ञासा" चुनौती और हफ़्ते के आख़िर की रहस्य लैब
+• खेलकर कमाए कपड़ों से शेरू को सजाओ, और स्टिकर और बैज इकट्ठा करो
+• परिवार के साथ बाँटने के लिए प्रमाणपत्र
+
+परिवारों के लिए
+• कोई अकाउंट नहीं, कोई साइन-इन नहीं। प्रगति इसी डिवाइस पर रहती है।
+• कोई ट्रैकिंग नहीं। ऐप कभी ट्रैक करने की अनुमति नहीं माँगता और विज्ञापन पहचान (advertising identifier) का इस्तेमाल नहीं करता।
+• Kidoz के कुछ बच्चों के लिए सुरक्षित विज्ञापन, सिर्फ़ लेवल पूरा होने के बाद और शुरू के कुछ मिनटों में कभी नहीं। कोई बैनर नहीं। एक बार की खरीद से सब हट जाते हैं।
+• खरीदारी, सेटिंग और लिंक बड़ों की जाँच के पीछे हैं
+• अभिभावक कोने में हर बच्चे की प्रगति रिपोर्ट: पूरी हुई लैब, विषय, क्विज़ की सटीकता और आगे खेलने के लिए अच्छी लैब
+• एक डिवाइस पर कई खिलाड़ी, हर एक की अपनी प्रगति
+
+हर लेवल खुला
+हर लैब का हर लेवल, रोज़ का खज़ाना और "आज की जिज्ञासा" मुफ़्त में खेलो। कुछ सुरक्षित विज्ञापन इसे मुफ़्त रखते हैं, और एक बार की खरीद सारे विज्ञापन हटा देती है। कोई सब्सक्रिप्शन नहीं।
+
+Curio Island को GroundLearn ने बनाया है।
+
+**Keywords** (100 max): विज्ञान,गणित,बच्चे,लैब,रसायन,भौतिकी,जीव विज्ञान,रंग,सर्किट,पहेली,हिंदी,सीखना

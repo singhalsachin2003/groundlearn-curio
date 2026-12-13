@@ -367,3 +367,10 @@ s.was{text-decoration-thickness:2px;opacity:.7;font-weight:600;margin-right:2px}
 .offcard p{margin:0 0 12px;line-height:1.45}
 .offcard .offsmall{font-size:14px;opacity:.75}
 .offcard .btn{margin-top:6px;min-width:180px}
+
+/* With the phone's Reduce Motion setting on, nothing in the shell bobs, bounces, pops or slides: animations and
+   transitions finish at once (end events still fire), so screens and toasts simply appear. The island hub and
+   confetti already check the same setting in code (island.ts, app.ts). */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
+}
