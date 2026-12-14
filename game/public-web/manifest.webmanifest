@@ -1,7 +1,7 @@
 {
   "name": "Curio Island",
   "short_name": "Curio Island",
-  "description": "Hands-on science and maths labs for kids aged 4 to 12, in English and Hindi. By GroundLearn.",
+  "description": "Hands-on science and maths labs for kids aged 4 to 10+, in English and Hindi. By GroundLearn.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
