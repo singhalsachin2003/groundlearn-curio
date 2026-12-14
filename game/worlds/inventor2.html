@@ -514,8 +514,10 @@ var MOUNT = {};
 MOUNT.matter = function (lv) {
   var W = 340, H = 200, N = 40;
   $('stage').innerHTML = '<canvas id="cv" width="' + W + '" height="' + H + '"></canvas>'; var cv = $('cv'), g = cv.getContext('2d');
-  $('ctrl').innerHTML = range('tmp', HI ? 'तापमान' : 'Temperature', -20, 120, 1, -10) + '<div class="row"><span class="state" id="st"></span><span class="note" id="nt"></span></div>';
-  var ps = [], sawGas = false, running = true, state = 'solid', t = -10, touched = false;
+  /* Curio app: start away from the goal ("Freeze it" used to open on ice already, so any nudge of the slider solved it). */
+  var t0 = lv.goal === 'liquid' || lv.goal === 'melt' ? -10 : 25;
+  $('ctrl').innerHTML = range('tmp', HI ? 'तापमान' : 'Temperature', -20, 120, 1, t0) + '<div class="row"><span class="state" id="st"></span><span class="note" id="nt"></span></div>';
+  var ps = [], sawGas = false, running = true, state = stateOf(t0), t = t0, touched = false;
   $('tmp').addEventListener('input', function () { touched = true; });
   for (var i = 0; i < N; i++) { var c = i % 8, r = (i / 8) | 0; ps.push({ hx: 40 + c * 36, hy: 70 + r * 30, x: 40 + c * 36, y: 70 + r * 30, vx: Math.random() - .5, vy: Math.random() - .5 }); }
   function stateOf(v) { return v < 0 ? 'solid' : v < 100 ? 'liquid' : 'gas'; }
@@ -669,9 +671,11 @@ MOUNT.ladoo = function (lv) {
 
 /* ---------------- Moon Phases ---------------- */
 MOUNT.moon = function (lv) {
-  var W = 340, H = 230, cx = 200, cy = 80, R = 62, th = 100, touched = false, running = true;
+  /* Curio app: start well away from the asked-for phase (the First Quarter level opened at 100°, close enough to count as solved). */
+  var th0 = ((lv.target || 0) + 135) % 360;
+  var W = 340, H = 230, cx = 200, cy = 80, R = 62, th = th0, touched = false, running = true, mounted = false;
   $('stage').innerHTML = '<canvas id="cv" width="' + W + '" height="' + H + '"></canvas>'; var cv = $('cv'), g = cv.getContext('2d');
-  $('ctrl').innerHTML = range('mo', HI ? 'चाँद की जगह' : 'Moon position', 0, 355, 5, 100) + '<div class="row"><span class="state" id="ph"></span></div>';
+  $('ctrl').innerHTML = range('mo', HI ? 'चाँद की जगह' : 'Moon position', 0, 355, 5, th0) + '<div class="row"><span class="state" id="ph"></span></div>';
   var NAMES = function (a) { var c = Math.cos(a * Math.PI / 180); return a < 8 || a > 352 ? ['New Moon', 'अमावस्या'] : Math.abs(a - 180) < 8 ? ['Full Moon', 'पूर्णिमा'] : Math.abs(a - 90) < 8 ? ['First Quarter', 'पहली तिमाही'] : Math.abs(a - 270) < 8 ? ['Third Quarter', 'तीसरी तिमाही'] : a < 90 ? ['Waxing Crescent', 'बढ़ता अर्धचंद्र'] : a < 180 ? ['Waxing Gibbous', 'बढ़ता गिबस'] : a < 270 ? ['Waning Gibbous', 'घटता गिबस'] : ['Waning Crescent', 'घटता अर्धचंद्र']; };
   function disc(x, y, r, a) {
     var c = Math.cos(a * Math.PI / 180), waxing = a < 180;
@@ -697,9 +701,10 @@ MOUNT.moon = function (lv) {
     var d = Math.abs(((th - lv.target + 540) % 360) - 180); return d <= 12;
   };
   var ctl = wire('mo', function (v) { return v + '°'; }, function (v) {
-    th = v; touched = true; $('ph').textContent = T(NAMES(v)); render();
-    if (onMoon()) setTimeout(function () { if (onMoon()) solved(); }, 500);
+    th = v; if (mounted) touched = true; $('ph').textContent = T(NAMES(v)); render();
+    if (touched && onMoon()) setTimeout(function () { if (onMoon()) solved(); }, 500);
   });
+  mounted = true;
   function render() {
     draw(); var x = 70, y = 190; g.fillStyle = '#0e1430'; g.fillRect(x - 40, y - 40, 80, 80); disc(x, y, 30, th);
     g.fillStyle = '#8a8fb0'; g.font = '12px sans-serif'; g.textAlign = 'left'; g.fillText(HI ? 'पृथ्वी से दिखता है' : 'Seen from Earth', 118, 196);
