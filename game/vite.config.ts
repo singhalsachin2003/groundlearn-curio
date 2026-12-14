@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { WEB_ADS } from './web-ads.config';
+import { BEACON } from './web/site-tags';
 
 // App build (default): everything (three.js, fonts, worlds, voices) is inlined into one HTML
 // file, because the Android and iOS apps load the game from a string with no file server.
@@ -98,7 +99,8 @@ if(to)location.replace(to)}catch(e){}})();</script>
 </section></div>
 <script>(function(){var a=document.getElementById('app'),s=document.getElementById('seo');if(!a||!s)return;var o=new MutationObserver(function(){if(a.children.length>1||!s.parentNode){if(s.parentNode)s.remove();o.disconnect();}});o.observe(a,{childList:true});})();</script>
 <noscript><p style="color:#fff;font:16px system-ui;padding:24px">Curio Island needs JavaScript turned on. <a style="color:#ffd166" href="https://curioisland.groundlearn.com/">About Curio Island</a></p></noscript>
-<script>if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>`);
+<script>if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>
+${BEACON}`);
     },
   };
 }
