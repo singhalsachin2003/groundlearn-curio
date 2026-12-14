@@ -10,21 +10,34 @@ import { CONFIG } from './config';
 export const available = !!Kidoz && !!CONFIG.kidoz;
 
 let ready = false;
+let starting: Promise<boolean> | null = null;
+let why = '';
 
+/** Start Kidoz. If it could not start at launch (for example no internet yet), the next ad request tries again. */
 export async function initAds() {
   if (!available || ready) return;
-  ready = await Kidoz!.initialize(CONFIG.kidoz!.publisherId, CONFIG.kidoz!.securityToken);
+  if (!starting) starting = Kidoz!.initialize(CONFIG.kidoz!.publisherId, CONFIG.kidoz!.securityToken)
+    .catch(e => { why = `start-up: ${String(e)}`; return false; })
+    .finally(() => { starting = null; });
+  ready = await starting;
+}
+
+/** Why the last ad did not come, for the grown-ups' problem report ('' if nothing went wrong). */
+export function lastError(): string {
+  if (!available) return 'ads module missing';
+  try { return Kidoz!.lastError() || why; } catch { return why; }
 }
 
 /** Show the waiting full-screen ad if one is ready; `onDone` runs when it closes or if there was none. */
 export function showInterstitial(onDone?: () => void): boolean {
-  if (!ready) return false;
+  if (!ready) { void initAds(); return false; }
   Kidoz!.showInterstitial().then(() => onDone?.(), () => onDone?.());
   return true;
 }
 
 /** Load and show a rewarded ad. Resolves true only if the child watched it to the reward. */
-export function showRewarded(): Promise<boolean> {
-  if (!ready) return Promise.resolve(false);
-  return Kidoz!.showRewarded().catch(() => false);
+export async function showRewarded(): Promise<boolean> {
+  if (!ready) await initAds();
+  if (!ready) return false;
+  return Kidoz!.showRewarded().catch(e => { why = `reward ad: ${String(e)}`; return false; });
 }

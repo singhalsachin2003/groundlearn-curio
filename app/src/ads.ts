@@ -18,3 +18,6 @@ export function showInterstitial(_onDone?: () => void): boolean { return false; 
 
 /** No rewarded ads in this build: the child never gets a reward for an ad that cannot play. */
 export function showRewarded(): Promise<boolean> { return Promise.resolve(false); }
+
+/** Why the last ad did not come, for the grown-ups' problem report. Only iOS (Kidoz) records one. */
+export function lastError(): string { return ''; }

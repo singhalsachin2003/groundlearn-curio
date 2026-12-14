@@ -58,3 +58,6 @@ export function showRewarded(): Promise<boolean> {
     ad.load();
   });
 }
+
+/** Why the last ad did not come, for the grown-ups' problem report. Only iOS (Kidoz) records one. */
+export function lastError(): string { return ''; }

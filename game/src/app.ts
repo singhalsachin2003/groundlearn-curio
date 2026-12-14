@@ -93,6 +93,7 @@ export function start(el: HTMLElement) {
   });
 
   onNative(m => {
+    if (m.t === 'rewarded' && !m.ok && m.why) lastAdWhy = m.why.slice(0, 200);
     if (m.t === 'adFree') { S.adFree = m.value; refreshOfflineGuard(); syncBanner(!$('#islandHost').hidden); if (m.price) { price = m.price; wasPrice = m.was || ''; } saveShell(); refreshPills(); if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') parentCorner(); }
     if (m.t === 'purchase' && !m.ok && m.message) toast(m.message);
     // A purchase or trial that did not go through: redraw Parent Corner so its buttons work again.
@@ -467,7 +468,7 @@ function hub() {
   $('#hCoins').onclick = () => coinsInfo();
   $('#hHearts').onclick = () => heartsInfo();
   $('#hJournal').onclick = () => journal();
-  $('#hParent').onclick = () => gate(parentCorner);
+  $('#hParent').onclick = () => gate(() => { parentCorner(); maybeAskReview(); });
   $('#hAll').onclick = () => allWorkshops();
   $('#hRules').onclick = () => rules();
   const full = document.getElementById('hFull'); if (full) full.onclick = () => toggleFullscreen();
@@ -925,6 +926,8 @@ function report(p: Profile) {
 }
 
 const SUPPORT_EMAIL = 'support@groundlearn.com';
+/** The ad network's reason the last chosen ad did not come (iPhone only), added to problem reports. */
+let lastAdWhy = '';
 const BUG_KINDS = ['bugUnclear', 'bugStuck', 'bugRestart', 'bugLooks', 'bugWrong', 'bugOther'] as const;
 /** "Report a problem" (grown-ups only): builds an email to support with what happened, the lab and a little app
  * information, and opens the email app. Nothing is sent or stored by the game itself. */
@@ -944,11 +947,24 @@ function reportProblem(labId = lastLabId) {
     const more = ($('#bgText') as HTMLTextAreaElement).value.trim();
     const lv = lab ? (() => { try { const r = readSlot(active()?.id || '', lab.world); return lab.progress.kind === 'levels' ? `${labProgress(lab, r)}/${lab.progress.total} levels` : `${labProgress(lab, r)}/${lab.progress.total} found`; } catch { return ''; } })() : '';
     const W = window as unknown as { __CURIO_VERSION?: string; __CURIO_PLATFORM?: string };
-    const info = [`Curio Island ${W.__CURIO_VERSION || ''}`.trim(), isWeb ? 'web' : (W.__CURIO_PLATFORM || 'browser'), p ? `band: ${p.band}` : '', `lang: ${S.lang}`, S.adFree ? 'ad-free' : '', `screen: ${innerWidth}×${innerHeight}`, navigator.userAgent.replace(/\s*\(KHTML[^)]*\)/, '').slice(0, 160)].filter(Boolean).join(' · ');
+    const info = [`Curio Island ${W.__CURIO_VERSION || ''}`.trim(), isWeb ? 'web' : (W.__CURIO_PLATFORM || 'browser'), p ? `band: ${p.band}` : '', `lang: ${S.lang}`, S.adFree ? 'ad-free' : '', lastAdWhy ? `last ad problem: ${lastAdWhy}` : '', `screen: ${innerWidth}×${innerHeight}`, navigator.userAgent.replace(/\s*\(KHTML[^)]*\)/, '').slice(0, 160)].filter(Boolean).join(' · ');
     const body = `${t(kind)}\n${lab ? `Lab: ${lab.name.en}${lv ? ` (${lv})` : ''}` : 'Lab: none'}\n\n${more || '(no details)'}\n\n—\n${info}`;
     send({ t: 'openUrl', url: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Curio Island: ${t(kind)}${lab ? ` (${lab.name.en})` : ''}`)}&body=${encodeURIComponent(body)}` });
     toast(`✉️ ${t('bugOpened')}`);
   };
+}
+
+/** The store's rating prompt, asked for only when a grown-up has passed the parent check into Parent Corner, after real
+ * play (several finished levels), rarely and a few times at most. The child never sees it. The store itself may still
+ * decide not to show it (both stores cap how often it appears). In a browser there is no store, so nothing happens. */
+function maybeAskReview() {
+  if (!inApp) return;
+  const r = RULES.review, asks = S.reviewAsks || 0, now = Date.now();
+  if (asks >= r.maxAsks || (S.reviewAt && now - S.reviewAt < r.gapDays * 86_400_000)) return;
+  if (S.profiles.reduce((n, p) => n + Object.keys(p.levels).length, 0) < r.minLevels) return;
+  S.reviewAsks = asks + 1; S.reviewAt = now; saveShell();
+  // A moment after the corner opens, so the grown-up sees where they are first.
+  setTimeout(() => { if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') send({ t: 'review' }); }, 1500);
 }
 
 function parentCorner() {

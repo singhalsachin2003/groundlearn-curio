@@ -1,7 +1,7 @@
 // Curio Island on iPhone and iPad: kid-safe full-screen and rewarded ads through Kidoz.
 // The game decides when an ad may appear (only after a finished level, and only when a
 // child chooses "watch an ad"); this module just loads and shows what it is asked for.
-// API taken from Kidoz's Swift sample app (Kidoz-SDK/kidoz-mobile-sdk, Direct/iOS, SDK 10.1.5).
+// API taken from Kidoz's Swift sample app (Kidoz-SDK/kidoz-mobile-sdk, Direct/iOS); SDK 11.0.0 (needs Xcode 26.2+).
 import ExpoModulesCore
 import KidozSDK
 import UIKit
@@ -31,6 +31,10 @@ public class KidozAdsModule: Module {
     AsyncFunction("showRewarded") { (promise: Promise) in
       self.ads.showRewarded { earned in promise.resolve(earned) }
     }.runOnQueue(.main)
+
+    /// Why the last start-up or ad did not work, in Kidoz's own words ("" when nothing has gone wrong).
+    /// Kidoz gives no other way to see this on a phone, so it goes into the app's "Report a problem" email.
+    Function("lastError") { () -> String in self.ads.lastError }
   }
 }
 
@@ -43,6 +47,13 @@ public class KidozAdsBridge: NSObject, KidozInitDelegate, KidozInterstitialDeleg
   private var rewarded: KidozRewardedAd?
   private var onRewardedDone: ((Bool) -> Void)?
   private var earned = false
+  /// Kidoz's reason for the last failure, kept so a grown-up's problem report can say why no ad came.
+  private(set) var lastError = ""
+
+  private func note(_ what: String) {
+    lastError = what
+    NSLog("[KidozAds] %@", what)
+  }
 
   func initialize(publisherId: String, securityToken: String, done: @escaping (Bool) -> Void) {
     if Kidoz.instance.isSDKInitialized() { done(true); return }
@@ -51,7 +62,7 @@ public class KidozAdsBridge: NSObject, KidozInitDelegate, KidozInterstitialDeleg
   }
 
   public func onInitSuccess() { onInit?(true); onInit = nil; loadInterstitial() }
-  public func onInitError(_ errorMessage: String) { onInit?(false); onInit = nil }
+  public func onInitError(_ errorMessage: String) { note("start-up: \(errorMessage)"); onInit?(false); onInit = nil }
 
   // MARK: full-screen ads at a break
 
@@ -70,12 +81,14 @@ public class KidozAdsBridge: NSObject, KidozInitDelegate, KidozInterstitialDeleg
 
   public func onInterstitialAdLoaded(kidozInterstitialAd ad: KidozInterstitialAd) { interstitialLoading = false; interstitial = ad }
   public func onInterstitialAdFailedToLoad(kidozError error: KidozError) {
+    note("full-screen ad did not load: \(error.description)")
     interstitialLoading = false
     DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.loadInterstitial() }
   }
   public func onInterstitialAdShown(kidozInterstitialAd ad: KidozInterstitialAd) {}
   public func onInterstitialImpression(kidozInterstitialAd: KidozInterstitialAd) {}
   public func onInterstitialAdFailedToShow(kidozInterstitialAd: KidozInterstitialAd, kidozError: KidozError) {
+    note("full-screen ad did not show: \(kidozError.description)")
     onInterstitialDone?(false); onInterstitialDone = nil; loadInterstitial()
   }
   public func onInterstitialAdClosed(kidozInterstitialAd ad: KidozInterstitialAd) {
@@ -85,13 +98,15 @@ public class KidozAdsBridge: NSObject, KidozInitDelegate, KidozInterstitialDeleg
   // MARK: rewarded ads the child chose
 
   func showRewarded(done: @escaping (Bool) -> Void) {
-    guard Kidoz.instance.isSDKInitialized(), onRewardedDone == nil else { done(false); return }
+    guard Kidoz.instance.isSDKInitialized() else { note("reward ad asked for before Kidoz had started"); done(false); return }
+    guard onRewardedDone == nil else { done(false); return }
     onRewardedDone = done
     earned = false
     KidozRewardedAd.load(delegate: self)
-    // No ad within 15 seconds: give the button back rather than keep the child waiting.
-    DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+    // No ad within 20 seconds: give the button back rather than keep the child waiting.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
       guard let self = self, self.onRewardedDone != nil, self.rewarded == nil else { return }
+      self.note("reward ad: none arrived within 20 seconds")
       self.finishRewarded(false)
     }
   }
@@ -100,14 +115,14 @@ public class KidozAdsBridge: NSObject, KidozInitDelegate, KidozInterstitialDeleg
 
   public func onRewardedAdLoaded(kidozRewardedAd ad: KidozRewardedAd) {
     guard onRewardedDone != nil else { return } // the game already gave up waiting
-    guard let vc = Self.topViewController() else { finishRewarded(false); return }
+    guard let vc = Self.topViewController() else { note("reward ad: no screen to show it on"); finishRewarded(false); return }
     rewarded = ad
     ad.show(viewController: vc)
   }
-  public func onRewardedAdFailedToLoad(kidozError error: KidozError) { finishRewarded(false) }
+  public func onRewardedAdFailedToLoad(kidozError error: KidozError) { note("reward ad did not load: \(error.description)"); finishRewarded(false) }
   public func onRewardedAdShown(kidozRewardedAd ad: KidozRewardedAd) {}
   public func onRewardedImpression(kidozRewardedAd: KidozRewardedAd) {}
-  public func onRewardedAdFailedToShow(kidozRewardedAd: KidozRewardedAd, kidozError: KidozError) { finishRewarded(false) }
+  public func onRewardedAdFailedToShow(kidozRewardedAd: KidozRewardedAd, kidozError: KidozError) { note("reward ad did not show: \(kidozError.description)"); finishRewarded(false) }
   public func onRewardReceived(kidozRewardedAd ad: KidozRewardedAd) { earned = true }
   public func onRewardedAdClosed(kidozRewardedAd ad: KidozRewardedAd) { finishRewarded(earned) }
 

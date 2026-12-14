@@ -12,11 +12,14 @@ export type ToNative =
   | { t: 'restore' }
   | { t: 'openUrl'; url: string }
   | { t: 'share'; text: string; png?: string }
+  /** Ask the store for its own rating prompt (the system decides whether it actually shows). */
+  | { t: 'review' }
   | { t: 'exit' };
 
 export type FromNative =
   | { t: 'adFree'; value: boolean; price?: string; was?: string }
-  | { t: 'rewarded'; id: number; ok: boolean }
+  /** `why`: on iPhone, the ad network's reason when no ad came (kept for the grown-ups' problem report). */
+  | { t: 'rewarded'; id: number; ok: boolean; why?: string }
   | { t: 'purchase'; ok: boolean; message?: string }
   /** The 7-day trial's end as the store reports it (0 = never started). */
   | { t: 'trial'; end: number }

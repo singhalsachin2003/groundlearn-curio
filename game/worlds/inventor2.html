@@ -96,6 +96,8 @@ svg.pizza path{cursor:pointer;stroke:#7a3b13;stroke-width:2;transition:fill .15s
 .mitem span{font-size:34px;line-height:1.1}.mitem small{font-size:12px;font-weight:700;line-height:1.15}
 .mitem.on{background:#ffe08a;border-color:#b26a00}.mitem.stuck{background:#c8f3df;border-color:var(--mint)}.mitem.bad{background:#ffd7cf;border-color:var(--coral)}
 .nudge{animation:nudge 1.2s ease-in-out infinite}@keyframes nudge{0%,60%,100%{transform:none}70%{transform:rotate(-6deg) scale(1.08)}85%{transform:rotate(6deg) scale(1.08)}}
+/* curio: Reduce Motion stops the nudge wiggle and the wrong-answer shake */
+@media (prefers-reduced-motion:reduce){.nudge,.shake{animation:none}}
 .hrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.card .hint{font-size:15px;line-height:1.4;background:#fff6d6;border:2px dashed #e0b84a;border-radius:12px;padding:8px 12px;margin:8px 0 0}
 #mShow{min-height:44px;padding:0 16px;border:2px solid var(--ink);border-radius:999px;background:#d9f2ff;box-shadow:0 2px 0 var(--ink);text-decoration:none;font-size:15px;font-weight:700}
 </style>
