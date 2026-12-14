@@ -1,7 +1,6 @@
 # Next build (iOS 0.2.2 and Android 9)
 
-Everything here is on the `store-review-prompt` branch. Merge it to `main` and build both apps once Kidoz has
-answered about the missing iOS ads (email sent to sdk@kidoz.net on 13 Dec 2026).
+Everything here is on the `store-review-prompt` branch. It already includes everything on `main` (merged 14 Dec). Merge it to `main` and build both apps when ready.
 
 ## In the build
 
@@ -11,13 +10,17 @@ answered about the missing iOS ads (email sent to sdk@kidoz.net on 13 Dec 2026).
 | Kidoz keeps its own reason when no ad comes; it shows as "last ad problem: …" in Parent Corner → Report a problem | ✓ | – | Browser check; the Swift is first compiled by the build |
 | Kidoz tries to start again if it could not start at launch (before, one failed start meant no ads until the app restarted) | ✓ | – | Build |
 | A reward ad gets 20 seconds to arrive instead of 15 | ✓ | – | Build |
+| Kidoz SDK 10.1.5 → 11.0.0 | ✓ | – | Build |
 | The App Store lists Hindi as well as English | ✓ | – | Trial prebuild: en.lproj and hi.lproj |
 | The phone's Reduce Motion setting stops every bounce, bob and pop in the shell, and the hint wiggles in two labs | ✓ | ✓ | Browser check: 4 moving things → 0 |
 
-## Waiting on
+## Kidoz SDK
 
-- **Kidoz's answer.** If they ask for SDK 11.0.0, that version ships only through Swift Package Manager, so the
-  CocoaPods dependency in `app/modules/kidoz-ads/ios/KidozAds.podspec` has to change before the build.
+- Moved from 10.1.5 to **11.0.0** (14 Dec 2026), the current Kidoz release. It is on CocoaPods too, so only the
+  version in `app/modules/kidoz-ads/ios/KidozAds.podspec` changed; the calls are the same as in Kidoz's 11.0.0 sample.
+- 11.0.0 needs **Xcode 26.2 or later**. If the EAS iOS build fails on the Xcode version, set `"image": "latest"`
+  under `build.production.ios` in `app/eas.json` and build again.
+- Kidoz (sdk@kidoz.net, emailed 13 Dec) has not replied yet. Their answer may still matter if ads stay empty on 11.0.0.
 
 ## After the build
 

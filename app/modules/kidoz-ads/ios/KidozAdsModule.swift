@@ -1,7 +1,7 @@
 // Curio Island on iPhone and iPad: kid-safe full-screen and rewarded ads through Kidoz.
 // The game decides when an ad may appear (only after a finished level, and only when a
 // child chooses "watch an ad"); this module just loads and shows what it is asked for.
-// API taken from Kidoz's Swift sample app (Kidoz-SDK/kidoz-mobile-sdk, Direct/iOS, SDK 10.1.5).
+// API taken from Kidoz's Swift sample app (Kidoz-SDK/kidoz-mobile-sdk, Direct/iOS); SDK 11.0.0 (needs Xcode 26.2+).
 import ExpoModulesCore
 import KidozSDK
 import UIKit
