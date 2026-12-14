@@ -1,0 +1,16 @@
+/* Hallmark · shape: Long Document lab page (masthead, hero with the phone standing on the stage floor, ruled rows with the heading in the margin) and a directory library · genre: playful · theme: brand · redesign: full
+ * paper: oklch(98% 0.014 85) · accent: oklch(82.1% 0.164 77) · display: Bricolage · body: Lexend · same tokens as curioisland.groundlearn.com (see curioisland-site, branch hallmark-redesign) · posture: Full palette (field sky, signal sun, seal the three age bands, subject colours per lab) · v2.0.0 */
+/* Hallmark · reworded "CHEMISTRY LAB · AMMA JAYA'S KITCHEN" (eyebrow) to a plain sentence under the title, "Chemistry lab in Amma Jaya's Kitchen" · 54 names the eyebrow; the place is content, so it stays as a line */
+/* Hallmark · dropped "Why it works", "What children learn", "Curio Island · by GroundLearn" (eyebrows over h2s and the h1) · 54 names them; each row's heading already says it */
+/* Hallmark · reworded "How it works" (eyebrow) to the row's h2 "How Water Cycle works", with the old h2 ("Water on a journey") as an h3 under it · 54 names the eyebrow */
+/* Hallmark · reworded "For parents and teachers" (eyebrow with no heading) to an h2 · 54 names the eyebrow */
+/* Hallmark · reworded "▶ Play …", "▶ हिंदी में खेलो", "›" in the breadcrumb, "🔜 Coming soon", "●", "✓ Finished" to plain words, "/" and drawn marks · 63 names glued glyphs */
+/* Hallmark · reworded "ages 4–7", "· " separators in chips, cards, footer and the hero's Hindi line to "ages 4 to 7", commas and spans · 19 and 63 name dashes and glued separators */
+/* Hallmark · reworded title "Name: blurb – free chemistry lab for kids" to "Name: blurb (free chemistry lab for kids)" · 19 names the dash */
+/* Hallmark · dropped the 5px colour stripe on lab cards and the 3-degree tilt and drop shadow on the phone · the stripe is a card tell and the phone now stands straight on the stage floor like the app site */
+/* Hallmark · answered F19 · weights are 400 body, 700 labels and 800 display, the three extremes of Lexend and Bricolage */
+/* Hallmark · waive 78 · guard: a Long Document shape, the heads are annotation set in the margin column at 62rem and up and inline above it (render, 1440 and 390) · reason: a lab page is a reference sheet read top to bottom, its row heads label the row beside them */
+/* Hallmark · waive 59 · guard: a dense macrostructure that separates with rules, every row is divided by a 1px rule and carries 40px of padding above and below (render, 1440) · reason: the lab pages are short ruled rows, not landing sections */
+/* Hallmark · waive 77 · guard: the big-idea row is one statement of the lab, a single paragraph set at the lead size beside its head (render, 1440) · reason: the paragraph is the whole content of that row, and the rows around it carry the mass */
+/* Hallmark · kept 30a · the lab icon is the emoji the game itself uses for that lab (game/src/labs.ts), shown on the page so a child recognises it; replacing 51 icons needs a drawn set, which is the owner's call */
+/* Hallmark · dismissed render · the fallback-face warning comes from the head's font preload resolving next to a lintbed copy; over http Bricolage and Lexend both load (checked in Chrome) */
