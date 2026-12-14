@@ -70,6 +70,8 @@ body.nightbg{background:radial-gradient(120% 90% at 50% 0%,#0b0f24 0%,#04060f 70
 .big .blob{font-size:clamp(40px,12vw,54px)}
 .mixrow{display:flex;align-items:center;gap:10px;font-size:clamp(44px,13vw,64px);font-weight:800;min-height:1.3em}
 .mixrow .blob.q{background:transparent;border-style:dashed;box-shadow:none}
+/* Curio app: Fizz Kitchen shows two slots, like Colour Mixing, so a child sees that two things go in. */
+.mixrow.two{font-size:clamp(30px,9vw,44px);margin-top:6px}.mixrow.two .it{line-height:1}
 .target{font-size:clamp(84px,26vw,128px);line-height:1}
 .tank{width:min(72vw,300px);height:min(60vw,250px);border:6px solid #fff;border-top:0;border-radius:0 0 28px 28px;position:relative;overflow:hidden;background:linear-gradient(transparent 0 26%,#58b9f2 26% 100%);box-shadow:0 6px 0 rgba(0,0,0,.4)}
 .tank::after{content:"";position:absolute;left:0;right:0;top:24%;height:8px;background:rgba(255,255,255,.75);border-radius:50%}
@@ -332,20 +334,21 @@ function start(i) { i = lvGate(tab, i); if (i < 0) return; cur = i; busy = false
 function runFizz(i) {
   var r = FIZZ[i], sel = [];
   goal(r.ico, r.goal);
-  $('scene').innerHTML = '<div class="bowl"><div class="in" id="fin"></div><div class="huge" id="bowl">🥣</div><div class="res" id="fres"></div></div>';
+  $('scene').innerHTML = '<div class="bowl"><div class="in" id="fin"></div><div class="huge" id="bowl">🥣</div><div class="res" id="fres"></div></div><div class="mixrow two" id="fslots"></div>';
+  function slots() { $('fslots').innerHTML = [0, 1].map(function (j) { return sel[j] ? '<span class="it pop">' + ITEM[sel[j]][0] + '</span>' : '<span class="blob q"></span>'; }).join('<span>+</span>'); }
   $('tray').innerHTML = r.opts.map(function (k) { return '<button class="big" data-k="' + k + '" aria-label="' + esc(T(ITEM[k][1])) + '">' + ITEM[k][0] + '<small>' + esc(T(ITEM[k][1])) + '</small></button>'; }).join('');
   function tap(k) {
-    if (busy || sel.indexOf(k) >= 0) return; sel.push(k); sfx.pop();
+    if (busy || sel.indexOf(k) >= 0) return; sel.push(k); sfx.pop(); slots();
     $('fin').innerHTML = sel.map(function (s) { return '<span class="pop">' + ITEM[s][0] + '</span>'; }).join('');
     document.querySelector('[data-k="' + k + '"]').classList.add('used');
     if (sel.length < 2) return;
     var ok = sel.indexOf(r.pair[0]) >= 0 && sel.indexOf(r.pair[1]) >= 0;
     if (ok) { $('fres').textContent = r.res; busy = true; later(900, function () { win(r.rt); }); say(r.rt); }
     else { $('bowl').classList.add('shake'); sfx.no(); $('fres').textContent = '🤔'; say(['Hmm, nothing special. Try again!', 'हम्म, कुछ ख़ास नहीं हुआ। फिर से करो!']);
-      later(1300, function () { sel = []; $('fin').innerHTML = ''; $('fres').textContent = ''; $('bowl').classList.remove('shake'); document.querySelectorAll('.big').forEach(function (b) { b.classList.remove('used'); }); }); }
+      later(1300, function () { sel = []; slots(); $('fin').innerHTML = ''; $('fres').textContent = ''; $('bowl').classList.remove('shake'); document.querySelectorAll('.big').forEach(function (b) { b.classList.remove('used'); }); }); }
   }
   document.querySelectorAll('.big').forEach(function (b) { b.onclick = function () { tap(b.dataset.k); }; });
-  solver = function () { tap(r.pair[0]); tap(r.pair[1]); };
+  slots(); solver = function () { tap(r.pair[0]); tap(r.pair[1]); };
   hinter = function () { return ['[data-k="' + r.pair[0] + '"]', '[data-k="' + r.pair[1] + '"]']; };
 }
 

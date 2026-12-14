@@ -388,21 +388,21 @@ var LV_BOOT = {};
 function goHome() { var c = window.curio; if (c && c.home) c.home(); }
 function lvGate(lab, i) { var c = window.curio, r = c && c.levelOpen ? c.levelOpen(lab, i) : i, booted = LV_BOOT[lab]; LV_BOOT[lab] = 1; return r !== i && booted ? -1 : r; }
 function findGate(lab, have) { var c = window.curio; return !(c && c.findOpen) || c.findOpen(lab, have); }
-// Tries: labs with no questions still have a goal. Each level gives a few free tries; each extra miss costs a heart.
+// Tries: labs with no questions still have a goal. Curio app: every miss costs a heart, like a wrong answer (no free tries). In the move-budget labs, moves past the free budget are
+// wrong attempts too: one heart every few extra moves (every 3, or every 2 in Graphs, where each step is one tap).
 const TRIES = {};
 // Curio app: "Show me" plays a level's solution. While it runs, moves cost nothing.
 let SHOWING = false;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, max = 12000) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < max) await wait(80); };
 function resetTries(lab) { Object.keys(TRIES).forEach(k => { if (k.indexOf(lab + ':') === 0) delete TRIES[k]; }); }
-function miss(lab, lvl, free) {
-  if (!CURIO || SHOWING) return; const k = lab + ':' + lvl, n = TRIES[k] = (TRIES[k] || 0) + 1;
-  if (n <= free) { if (n === free) toast('That was your last free try. The next miss costs a heart.'); return; }
+function miss(lab) {
+  if (!CURIO || SHOWING) return;
   if (CURIO.canAnswer()) CURIO.answer(false, lab);
 }
 function budget(lab, lvl, free, every) {
   if (!CURIO || SHOWING) return; const k = lab + ':b' + lvl, n = TRIES[k] = (TRIES[k] || 0) + 1;
-  if (n === free) toast('Try to finish soon. Too many moves will cost a heart.');
+  if (n === free) toast('Your free moves are used up. Extra moves now cost hearts.');
   if (n > free && (n - free) % every === 0 && CURIO.canAnswer()) CURIO.answer(false, lab);
 }
 window.__tries = { miss, budget }; // test hook
@@ -656,7 +656,7 @@ games.forge = (function () {
       if (prevComplete.has(s)) return;
       if (c.mol && !P.forgeFound.has(c.mol.id)) newly = newly || c;
       else if (c.mol) { toast(`${c.mol.name} again.`); sfx.ok(); }
-      else { toast('Every bond is full. This molecule is not in the journal yet.'); miss('forge', 0, 3); }
+      else { toast('Every bond is full. This molecule is not in the journal yet.'); miss('forge'); }
     });
     prevComplete = now;
     if (newly) discover(newly);
@@ -1028,7 +1028,7 @@ games.react = (function () {
     tween(reduce ? 50 : 650, k => { splint.position.set(2.6 - k * 2.4, BY + BH + 0.35, 0.2); splint.rotation.z = 0.15; }, () => {
       if (g === 'h2') { sfx.thud(); sfx.pop(); flashL.intensity = 4; setTimeout(() => { flashL.intensity = 0; }, 140); burst(scene, new THREE.Vector3(0.2, BY + BH + 0.4, 0.2), [0xffe08a, 0xffffff], 18, 2.4, 0.5, 0.7); discover('test-h2', 500); }
       else if (g === 'o2') { sFlame.material.color.set(0xffe14a); tween(600, k => sFlame.scale.setScalar(1 + k * 1.8)); sfx.whoosh(); discover('test-o2', 700); }
-      else if (g === 'co2') { sFlame.visible = false; sfx.brk(); miss('react', 0, 3); toast('The flame went out. Carbon dioxide does that, but so do other gases. Use the limewater test to be sure.'); }
+      else if (g === 'co2') { sFlame.visible = false; sfx.brk(); miss('react'); toast('The flame went out. Carbon dioxide does that, but so do other gases. Use the limewater test to be sure.'); }
       else toast('No gas is coming off right now, so the splint just keeps burning.');
       checkMission();
       setTimeout(() => { tween(reduce ? 50 : 500, k => { splint.position.x = 0.2 + k * 2.4; }, () => { splint.visible = false; }); }, 1400);
@@ -1039,7 +1039,7 @@ games.react = (function () {
     const g = gasOn() ? B.gas : null;
     setTimeout(() => {
       if (g === 'co2') { const from = tLiqMat.color.clone(); tween(1400, k => { tLiqMat.color.copy(from).lerp(new THREE.Color(0xf6f6f2), k); tLiqMat.opacity = 0.45 + 0.45 * k; }); discover('test-co2', 1300); }
-      else if (g) { toast('The limewater stayed clear. This gas is not carbon dioxide.'); miss('react', 0, 3); }
+      else if (g) { toast('The limewater stayed clear. This gas is not carbon dioxide.'); miss('react'); }
       else toast('No gas is coming off right now. Make a gas first, then test it while it bubbles.');
       checkMission(); setTimeout(() => { pipe.visible = false; }, 2600);
     }, 500);
@@ -1497,7 +1497,7 @@ games.launch = (function () {
       if (firstAngle === null) { firstAngle = ang; ok = false; sfx.ok(); toast(`${ang}° works. Now find a different angle that also lands there.`); renderMission(); }
       else if (Math.abs(ang - firstAngle) < 10) { ok = false; toast(`That is close to ${firstAngle}°. Find an angle at least 10° away from it.`); }
     }
-    if (ok) win(r, t); else if (missed) miss('launch', li, 3);
+    if (ok) win(r, t); else if (missed) miss('launch');
     renderUI();
   }
   function lesson(r) {
@@ -1682,7 +1682,7 @@ games.light = (function () {
   }
   function turn(k, dd) {
     if (k < 0 || L.mirrors[k].lock || modalOpen) return;
-    angs[k] = ((angs[k] + dd) % 180 + 180) % 180; moves++; sfx.click(); if (!solvedNow) budget('light', li, (par || 6) + 8, 6);
+    angs[k] = ((angs[k] + dd) % 180 + 180) % 180; moves++; sfx.click(); if (!solvedNow) budget('light', li, (par || 6) + 8, 3);
     const g = mirrors[k], from = g.rotation.y, to = -rad(angs[k]);
     retrace();
     if (!reduce) { let d = to - from; while (d > Math.PI / 2) d -= Math.PI; while (d < -Math.PI / 2) d += Math.PI; g.rotation.y = from; tween(160, q => { g.rotation.y = from + d * q; }, () => { g.rotation.y = to; }); }
@@ -1817,7 +1817,7 @@ games.graph = (function () {
   function setM(v) { const nv = clamp(Math.round(v * 2) / 2, -3, 3); if (nv === m) return; m = nv; $('gmIn').value = m; update0(); }
   function setC(v) { const nv = clamp(Math.round(v * 2) / 2, -4, 6); if (nv === c) return; c = nv; $('gcIn').value = c; update0(); }
   // A slider drag fires many steps; count it as one move when the finger lifts.
-  const graphMove = () => { if (!solved) budget('graph', li, 8, 4); };
+  const graphMove = () => { if (!solved) budget('graph', li, 8, 2); };
   function update0() {
     placeLine(line, m, c, 0.15);
     gems.forEach((g, j) => { const on = onLine(G.gems[j]); g.material.color.set(on ? 0xffb423 : 0x8a3fd1); g.material.emissive.set(on ? 0x6a4500 : 0x000000); });
@@ -2057,7 +2057,7 @@ games.circuit = (function () {
       case 'indep': { const A = byLabel('A'), B = byLabel('B'); const main = comps[1] && PART[comps[1].t].R !== undefined && isFinite(PART[comps[1].t].R); if (A && B && main && !sol.short) { if (lit(A) && !lit(B)) seen.a = 1; if (!lit(A) && lit(B)) seen.b = 1; } ok = seen.a && seen.b; break; }
       case 'fix': ok = sol.bulbs.length && sol.bulbs.every(lit) && !sol.short; break;
     }
-    if (ok && !solved) { solved = true; win(); } else if (!ok && !solved) budget('circuit', li, 14, 6);
+    if (ok && !solved) { solved = true; win(); } else if (!ok && !solved) budget('circuit', li, 14, 3);
   }
   function win() {
     P.circDone[li] = true; persist(); sfx.tada();
@@ -2476,7 +2476,7 @@ games.eco = (function () {
     const msg = `After 30 seasons: grass ${Math.round(end[0])}, deer ${Math.round(end[1])}, tigers ${Math.round(end[2])}.`;
     if (ok) { if (!solved) { solved = true; win(); } }
     else {
-      sfx.brk(); miss('eco', li, 3);
+      sfx.brk(); miss('eco');
       const why = end[1] === 0 && T0 > 0 ? 'The deer died out, so the tigers starved too.' : end[2] === 0 && T0 > 0 ? 'The tigers died out.' : L.goal === 'recover' ? (end[0] <= 50 ? 'The grass did not recover enough.' : '') : L.goal === 'starve' ? 'Start with 12 or more tigers.' : L.goal === 'overgraze' ? 'Start with some deer.' : '';
       toast(`${msg} ${why} Try different numbers.`);
     }
@@ -2655,7 +2655,7 @@ games.mach = (function () {
   function setVal(i) { if (busy) return; val = clamp(i, 0, opts().length - 1); $('mcIn').value = val; layout(); renderUI(); }
   function attempt() {
     if (busy || modalOpen) return; const q = need(); busy = true; renderUI();
-    const done = ok => { busy = false; renderUI(); if (ok && !solved) { solved = true; win(q); } else if (!ok && !solved) miss('mach', li, 3); };
+    const done = ok => { busy = false; renderUI(); if (ok && !solved) { solved = true; win(q); } else if (!ok && !solved) miss('mach'); };
     const shake = (obj, prop) => { sfx.brk(); if (reduce) return done(false); const b0 = obj[prop]; tween(500, k => { obj[prop] = b0 + Math.sin(k * 40) * 0.02 * (1 - k); }, () => { obj[prop] = b0; done(false); }); };
     if (Lv.type === 'lever') {
       if (q.F <= Lv.F + 1e-9) { sfx.whoosh(); const ang = Math.min(0.22, 0.7 / (q.ea * U)); tween(reduce ? 10 : 900, k => { lPivot.rotation.z = -ang * k; }, () => done(true)); }
@@ -3022,7 +3022,7 @@ games.balance = (function () {
     return '';
   }
   function afterChange(forcedNote) {
-    if (!won) budget('balance', bi, 14, 6);
+    if (!won) budget('balance', bi, 14, 3);
     if (balanced()) {
       const last = work[work.length - 1].c;
       if (eqStr(last) !== eqStr(cur)) { work.push({ c: clone(cur), note: forcedNote || noteFrom(last, cur) }); if (!forcedNote) sfx.ok(); }
