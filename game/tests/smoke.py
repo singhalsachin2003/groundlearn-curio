@@ -62,25 +62,23 @@ async def run_vp(b, name, w, h):
     await pg.wait_for_timeout(800)
     coins = await pg.inner_text('#wCoins')
     check(coins.strip() == '45', f'coins after first fold = {coins.strip()} (20 level + 15 discovery + 10 daily)')
-    # Labs without questions: 3 free misses per level, the 4th costs a heart.
-    await pg.evaluate("(() => { const w = document.querySelector('.world-frame').contentWindow; for (let i = 0; i < 3; i++) w.__tries.miss('launch', 9, 3); })()")
-    h = await pg.inner_text('#hHearts'); check(h.strip().startswith('❤️ 5'), 'three free misses cost no heart')
-    await pg.evaluate("document.querySelector('.world-frame').contentWindow.__tries.miss('launch', 9, 3)")
-    h = await pg.inner_text('#hHearts'); check(h.strip().startswith('❤️ 4'), 'fourth miss costs a heart')
+    # Labs without questions: every miss costs a heart, like a wrong answer (no free tries).
+    await pg.evaluate("document.querySelector('.world-frame').contentWindow.__tries.miss('launch')")
+    h = await pg.inner_text('#hHearts'); check(h.strip().startswith('❤️ 4'), 'the first miss costs a heart')
     await pg.keyboard.press('Escape')
     await pg.evaluate("(() => { const d = document.querySelector('.world-frame').contentDocument; const o = d.getElementById('overlay'); if (o && !o.hidden) d.getElementById('mdPri').click(); })()")
     await pg.evaluate("document.getElementById('wBack').click()"); await pg.wait_for_selector('.hub3d')
-    check(await pg.locator('.daily.done').count() == 1, 'Curio of the day shows as done')
+    check(await pg.locator('.daily').count() == 0, 'Curio of the day leaves the hub once it is done')
     await pg.click('#hAll', force=True); prog = await pg.inner_text('.sheet [data-lab="nets"] .cnt'); await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
     check(prog.startswith('1/6'), f'nets card progress {prog}')
     # Wrong answers cost hearts; at zero the out-of-hearts sheet appears and free play continues.
-    await pg.evaluate("window.__shell.active().coins += 600")  # a heart costs 600 coins
+    await pg.evaluate("window.__shell.active().coins += 150")  # a heart costs 150 coins
     for _ in range(5): await pg.evaluate("window.curioWorld.answer(false)")
     hearts = await pg.inner_text('#hHearts'); check(hearts.strip().startswith('❤️ 0'), f'hearts after 5 wrong = {hearts.split()[1]}')
     ok = await pg.evaluate("window.curioWorld.canAnswer()"); check(ok is False, 'cannot answer with 0 hearts')
     await pg.wait_for_selector('.sheet #ohBuy'); await shot('5-out-of-hearts')
     await pg.click('#ohBuy'); await pg.wait_for_timeout(200)
-    hearts = await pg.inner_text('#hHearts'); check(hearts.strip().startswith('❤️ 1'), 'bought a heart for 600 coins')
+    hearts = await pg.inner_text('#hHearts'); check(hearts.strip().startswith('❤️ 1'), 'bought a heart for 150 coins')
     coins = await pg.inner_text('#hCoins'); check(coins.strip() == '45', f'coins after buying = {coins.strip()}')
     for _ in range(1): await pg.evaluate("window.curioWorld.answer(false)")
     await pg.evaluate("window.curioWorld.canAnswer()"); await pg.wait_for_selector('.sheet #ohBuy')
@@ -110,9 +108,14 @@ async def run_vp(b, name, w, h):
     await pg.click('#hWho'); await pg.click('#pAdd'); await pg.fill('#npName', 'Tara'); await pg.click('[data-band="explorer"]'); await pg.click('#npGo')
     await pg.wait_for_selector('.hub3d'); await pg.wait_for_timeout(800); await shot('7-hub-explorer')
     for _ in range(3): await pg.evaluate("window.curioWorld.answer(false)")
-    h = await pg.inner_text('#hHearts'); check(h.strip().startswith('❤️ 5'), 'explorer loses no hearts on wrong answers')
+    h = await pg.evaluate("window.__shell.active().hearts"); check(h == 5, 'explorer loses no hearts on wrong answers')
+    check(not await pg.locator('#hHearts').is_visible(), 'explorer sees no hearts counter')
     await pg.click('#hAll', force=True); n_labs = await pg.locator('.sheet [data-lab]').count(); check(n_labs == 14, f'explorer sees {n_labs} playable labs (Colour Studio and thirteen of their own)'); check(await pg.locator('.sheet .lab.soon').count() == 2, 'explorer sees two coming-soon labs'); check(await pg.locator('.sheet [data-lab="float"]').count() == 0, 'a coming-soon lab cannot be opened'); check(await pg.locator('.sheet [data-lab="forge"]').count() == 0, 'explorer does not see Inventor labs'); await shot('7b-all-explorer')
     await pg.click('.sheet [data-lab="colour"]'); await pg.wait_for_timeout(3000); check(await dismiss(pg), 'worked example shows on first visit'); await shot('8-colour')
+    # Colour Studio: while Kavya asks for orange, a pink mix is a wrong try and is not ticked off.
+    CT = "document.querySelector('.world-frame').contentWindow.__colourTest"
+    r = await pg.evaluate(f"{CT}.paint({{ red: 1, white: 1 }}, 'white')"); check(r['wrong'] and 'pink' not in r['found'], 'colour studio: a colour other than the goal is a wrong try and is not discovered')
+    r = await pg.evaluate(f"{CT}.wash()"); check(not r['wrong'], 'colour studio: washing the bowl starts a fresh try')
     await pg.evaluate("document.getElementById('wBack').click()"); await pg.wait_for_selector('.hub3d')
     # Explorer labs: six rounds each, solved through the world's hook; wrong answers never cost hearts.
     WJ = "document.querySelector('.world-frame').contentWindow.__curio"

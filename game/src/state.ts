@@ -77,7 +77,7 @@ export const RULES = {
   maxHearts: 5,
   refillMin: 20,
   refillMinAdFree: 10,
-  heartCost: 600,
+  heartCost: 150,
   adHeartsPerDay: 5,
   /** Hints: a few free each day, then an optional rewarded ad (never needed: hints stay free once the ad cap is hit or ads are off). */
   freeHintsPerDay: 3,

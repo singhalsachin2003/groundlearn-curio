@@ -394,7 +394,8 @@ export const HI_TK: Record<string, string> = {
  "Tap it.": "इसे छुओ।",
  "is in the glass. Pick one more.": "गिलास में है। एक और चुनो।",
  "Ready to mix!": "मिलाने के लिए तैयार!",
- "Guess first, if you like:": "चाहो तो पहले अंदाज़ा लगाओ:",
+ "Guess first (a wrong guess costs a heart):": "पहले अंदाज़ा लगाओ (गलत अंदाज़े पर एक दिल जाता है):",
+ "Your free moves are used up. Extra moves now cost hearts.": "तुम्हारी मुफ़्त चालें ख़त्म। अब ज़्यादा चालों पर दिल जाएँगे।",
  "Hint": "संकेत",
  "Ages 7–10": "7–10 साल",
  "Curio Island": "क्यूरियो द्वीप"

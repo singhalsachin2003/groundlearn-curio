@@ -9,7 +9,7 @@ export interface Daily { day: string; lab: string; done: boolean }
 type WithDaily = Profile & { daily?: Daily; dailyPast?: string[] };
 
 const WHO: Record<ZoneId, { icon: string; en: string; hi: string }> = {
-  studio: { icon: '🎨', en: 'Kesar the painter', hi: 'केसर, चित्रकार' },
+  studio: { icon: '🎨', en: 'Kavya the painter', hi: 'काव्या, चित्रकार' },
   kitchen: { icon: '👵', en: 'Amma Jaya, the kitchen chemist', hi: 'अम्मा जया, रसोई की रसायनज्ञ' },
   yard: { icon: '🔧', en: 'Raju the mechanic', hi: 'राजू मिस्त्री' },
   garden: { icon: '🌻', en: 'Gauri the gardener', hi: 'गौरी, माली' },

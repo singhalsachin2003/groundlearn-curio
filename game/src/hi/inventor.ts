@@ -893,6 +893,7 @@ export const HI_UI: Record<string, string> = {
 
 /** Lesson cards, toasts and labels: matched against whole text nodes. */
 export const HI_UI2: Record<string, string> = {
+  "Your free moves are used up. Extra moves now cost hearts.": "तुम्हारी मुफ़्त चालें ख़त्म। अब ज़्यादा चालों पर दिल जाएँगे।",
  "Bent, 104.5° between the bonds": "मुड़ा हुआ, बंधों के बीच 104.5°",
  "Oxygen has two lone pairs of electrons. They push the two hydrogens closer together, so water is bent, not straight.": "ऑक्सीजन पर इलेक्ट्रॉनों के दो अकेले जोड़े होते हैं। वे दोनों हाइड्रोजन को पास धकेलते हैं, इसलिए पानी का अणु सीधा नहीं, मुड़ा हुआ होता है।",
  "Each oxygen needs two bonds, so the pair shares a double bond. About 21% of the air is oxygen.": "हर ऑक्सीजन को दो बंध चाहिए, इसलिए यह जोड़ी द्विबंध बनाती है। हवा में लगभग 21% ऑक्सीजन है।",

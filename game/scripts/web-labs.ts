@@ -23,7 +23,7 @@ const BANDS: Record<Band, { name: string; hi: string; ages: string; min: number;
   inventor: { name: 'Inventor', hi: 'आविष्कारक', ages: 'ages 10+', min: 10, max: 14 },
 };
 const SUBJECTS: Record<Lab['subject'], { name: string; hi: string; color: string; place: string }> = {
-  colour: { name: 'Colour', hi: 'रंग', color: '#ff5fa2', place: 'Kesar\'s Colour Studio' },
+  colour: { name: 'Colour', hi: 'रंग', color: '#ff5fa2', place: 'Kavya\'s Colour Studio' },
   chem: { name: 'Chemistry', hi: 'रसायन', color: '#f39a00', place: 'Amma Jaya\'s Kitchen' },
   phy: { name: 'Physics', hi: 'भौतिकी', color: '#1b9fe0', place: 'Raju\'s Workshop Yard' },
   math: { name: 'Maths', hi: 'गणित', color: '#2fa865', place: 'Gauri\'s Garden' },
@@ -237,8 +237,8 @@ ${related.length ? `<section class="blk more"><div class="wrap"><h2>More ${esc(s
 
 function libraryPage() {
   const url = `${BASE}labs/`;
-  const title = `${LABS.length} free science and maths labs for kids aged 4 to 12 | Curio Island`;
-  const desc = `Every hands-on lab on Curio Island: colour, chemistry, physics, maths and biology for ages 4 to 12, in English and Hindi. Free in your browser, no sign-up.`;
+  const title = `50+ free science and maths labs for kids aged 4 to 10+ | Curio Island`;
+  const desc = `Every hands-on lab on Curio Island: colour, chemistry, physics, maths and biology for ages 4 to 10+, in English and Hindi. Free in your browser, no sign-up.`;
   const ld = [{ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Curio Island labs', numberOfItems: LABS.length,
     itemListElement: LABS.map((l, i) => ({ '@type': 'ListItem', position: i + 1, url: `${BASE}labs/${l.id}/`, name: l.name.en })) }];
   const groups = SUBJECT_ORDER.map(sj => {
@@ -254,7 +254,7 @@ function libraryPage() {
 <main class="lib">
 <section class="hero" style="padding-bottom:10px"><div class="wrap" style="display:block">
 <p class="k">Curio Island · by GroundLearn</p>
-<h1>${LABS.length} hands-on science and maths labs</h1>
+<h1>50+ hands-on science and maths labs</h1>
 <p class="lede">Mix colours, snap atoms, bend light, share ladoos and grow pea plants. Each lab is a short game with levels, a worked example and hints. Pick an age band to see the labs made for it.</p>
 <div class="btns"><a class="btn btn-sun" href="../">▶ Play free in your browser</a><a class="btn btn-line" href="../?lang=hi" lang="hi">▶ हिंदी में खेलो</a></div>
 <p class="mine"><span data-who="Showing progress for {who} in this browser" hidden></span></p>
