@@ -113,7 +113,8 @@ function card(l: Lab, depth: number) {
   const s = SUBJECTS[l.subject], b = bandOf(l);
   const bands = b === 'all' ? 'explorer tinkerer inventor' : b;
   return `<a class="lab ${s.cls}" href="${'../'.repeat(depth)}labs/${l.id}/" data-bands="${bands}" data-world="${l.world}" data-field="${l.progress.field}" data-total="${l.progress.total}">
-<span class="ti"><span class="ic" aria-hidden="true">${l.icon}</span><span><h3>${esc(l.name.en)}</h3><span class="hn" lang="hi">${esc(l.name.hi)}</span></span></span>
+${shot(l.id) ? `<span class="th" aria-hidden="true"><img src="${'../'.repeat(depth - 1)}img/${l.id}.webp" width="540" height="960" alt="" loading="lazy"></span>` : ''}
+<span class="ti"><span><h3>${esc(l.name.en)}</h3><span class="hn" lang="hi">${esc(l.name.hi)}</span></span></span>
 <p>${esc(l.blurb.en)}</p>
 <span class="meta"><span class="sp">${esc(agesOf(l))}</span><span class="sp">${esc(countOf(l))}</span><span class="prog"></span></span></a>`;
 }
@@ -140,7 +141,6 @@ function labPage(l: Lab) {
 <div class="wrap"><p class="crumbs"><span class="sp"><a href="../">All labs</a></span><span class="sp">${esc(s.name)}</span><span class="sp">${esc(l.name.en)}</span></p></div>
 <section class="hero ${s.cls}"><div class="wrap">
 <div class="hero__text">
-<p class="icon" aria-hidden="true">${l.icon}</p>
 <h1>${esc(l.name.en)}</h1>
 <p class="where">${esc(s.name)} lab in ${esc(s.place)}</p>
 <p class="hi" lang="hi"><span class="sp">${esc(l.name.hi)}</span><span class="sp">${esc(l.blurb.hi)}</span></p>
@@ -185,7 +185,7 @@ function libraryPage() {
 <div class="cards">${labs.map(l => card(l, 1)).join('')}</div></div></section>`;
   }).join('');
   const soonStrip = SOON_LABS.length ? `<section class="subject soon" id="soon"><div class="wrap"><div class="subject__head"><h2>Coming soon</h2><p class="count">${SOON_LABS.length} more labs on the way</p></div>
-<p class="place">${SOON_LABS.map(l => `${l.icon} ${esc(l.name.en)}`).join(', ')}</p></div></section>` : '';
+<p class="place">${SOON_LABS.map(l => esc(l.name.en)).join(', ')}</p></div></section>` : '';
   return head({ title, desc, url, img: 'https://curioisland.groundlearn.com/img/og.jpg', depth: 1, ld }) + bar(1) + `
 <main class="lib">
 <section class="hero"><div class="wrap">
