@@ -1,6 +1,6 @@
 # Next build (iOS 0.2.2 and Android 9)
 
-Everything here is on the `store-review-prompt` branch. It already includes everything on `main` (merged 14 Dec). Merge it to `main` and build both apps when ready.
+Everything here is on `main` (merged 14 Dec 2026). Build both apps from `main` when ready.
 
 ## In the build
 
@@ -20,7 +20,8 @@ Everything here is on the `store-review-prompt` branch. It already includes ever
   version in `app/modules/kidoz-ads/ios/KidozAds.podspec` changed; the calls are the same as in Kidoz's 11.0.0 sample.
 - 11.0.0 needs **Xcode 26.2 or later**. If the EAS iOS build fails on the Xcode version, set `"image": "latest"`
   under `build.production.ios` in `app/eas.json` and build again.
-- Kidoz (sdk@kidoz.net, emailed 13 Dec) has not replied yet. Their answer may still matter if ads stay empty on 11.0.0.
+- Kidoz replied on 14 Dec: the account, app and app-ads.txt are fine; they are adding Curio Island to their app database and
+  targeted two test campaigns (interstitial and rewarded) at the account. Test on the live 0.2.1 first, then on this build.
 
 ## After the build
 
