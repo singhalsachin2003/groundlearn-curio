@@ -83,3 +83,16 @@ Curio Island में हर इमारत एक करके-सीखो �
 Curio Island को GroundLearn ने बनाया है।
 
 **Keywords** (100 max): विज्ञान,गणित,बच्चे,लैब,रसायन,भौतिकी,जीव विज्ञान,रंग,सर्किट,पहेली,हिंदी,सीखना
+
+## Android: Kidoz first, AdMob as backup (branch `android-kidoz`, 15 Dec 2026)
+
+- Kidoz SDK 11.0.0 on Android (`app/modules/kidoz-ads/android`), same publisher and token as iOS. The app asks Kidoz
+  first; when Kidoz has no ad, AdMob shows one as before. Full-screen: Kidoz's loaded ad, else AdMob's. Reward: up to
+  8 s for Kidoz, then up to 12 s for AdMob; a child who closes a Kidoz ad early is not shown a second ad.
+- Both SDKs are on Google Play's Families self-certified ads SDK list. Kidoz adds only INTERNET and
+  ACCESS_NETWORK_STATE; the AD_ID permissions stay blocked.
+- Problem reports (Parent Corner → Report a problem) now carry Kidoz's and AdMob's reasons on Android too.
+- Kidoz account: "Curio Island (Android)", com.groundlearn.curio, Designed for Families, ages 4 to 12 (added 15 Dec).
+- **Before releasing the Android build:** update Play Console → App content → Data safety with Kidoz's data
+  (Kidoz account → Google Data Safety), and send it together with the Hindi listing once production release 8 is
+  approved (sending anything earlier restarts that review).
