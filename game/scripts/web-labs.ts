@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { LABS, SOON_LABS, type Lab, type Band } from '../src/labs.ts';
 import { EXAMPLES } from '../src/examples.ts';
 import { LAB_PAGES } from '../web/lab-pages.ts';
-import { APP_STORE_ID, APP_STORE_URL, BEACON } from '../web/site-tags.ts';
+import { APP_STORE_ID, APP_STORE_URL, BEACON, PLAY_STORE_URL } from '../web/site-tags.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const game = resolve(here, '..');
@@ -166,7 +166,7 @@ ${b === 'explorer' ? '<p class="note">Explorer labs read instructions aloud, and
 <p>${b === 'all' ? 'Colour Studio is open to every player, whatever their age band.' : `This lab is in the <strong>${BANDS[b].name}</strong> band (${BANDS[b].ages}). Each player picks a band, and sees only the labs made for it.`}</p>
 <p>Curio Island is free in the browser with no sign-up. Progress is saved on this device only. Ads are child-safe and non-personalised, and never appear inside a lab.</p>
 <p class="note">Part of ${esc(s.place)} on the island. ${esc(countOf(l))} to finish.</p>
-<p style="margin-top:var(--space-md)"><a class="btn btn-line btn-small" href="${APP_STORE_URL}">Get the app for iPhone and iPad</a></p></div></div></section>
+<p style="margin-top:var(--space-md)"><a class="btn btn-line btn-small" href="${APP_STORE_URL}">Get the app for iPhone and iPad</a> <a class="btn btn-line btn-small" href="${PLAY_STORE_URL}">Get the Android app</a></p></div></div></section>
 
 ${related.length ? `<section class="blk more"><div class="wrap"><h2 style="margin-bottom:var(--space-md)">More ${esc(s.name.toLowerCase())} labs</h2><div class="cards">${related.map(r => card(r, 2)).join('')}</div></div></section>` : ''}
 </main>` + footer(2);
@@ -192,7 +192,7 @@ function libraryPage() {
 <div class="hero__text">
 <h1>50+ hands-on science and maths labs</h1>
 <p class="lede">Mix colours, snap atoms, bend light, share ladoos and grow pea plants. Each lab is a short game with levels, a worked example and hints. Pick an age band to see the labs made for it.</p>
-<div class="btns"><a class="btn btn-sun" href="../">Play free in your browser</a><a class="btn btn-line" href="../?lang=hi" lang="hi">हिंदी में खेलो</a><a class="btn btn-line" href="${APP_STORE_URL}">Get the iPhone app</a></div>
+<div class="btns"><a class="btn btn-sun" href="../">Play free in your browser</a><a class="btn btn-line" href="../?lang=hi" lang="hi">हिंदी में खेलो</a><a class="btn btn-line" href="${APP_STORE_URL}">Get the iPhone app</a><a class="btn btn-line" href="${PLAY_STORE_URL}">Get the Android app</a></div>
 <p class="mine"><span data-who="Showing progress for {who} in this browser" hidden></span></p>
 </div>
 ${shot('colour') ? `<div class="stage"><div class="phone"><img src="img/colour.webp" width="540" height="960" alt="A screen from a Curio Island lab"></div></div>` : ''}

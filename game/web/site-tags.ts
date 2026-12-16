@@ -7,3 +7,6 @@ export const BEACON = `<script defer src="https://static.cloudflareinsights.com/
 /** Curio Island on the App Store (iPhone and iPad). */
 export const APP_STORE_ID = '6838385970';
 export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+
+/** Curio Island on Google Play (Android). */
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.groundlearn.curio';
