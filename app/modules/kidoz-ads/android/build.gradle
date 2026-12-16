@@ -1,0 +1,21 @@
+// Curio Island: kid-safe ads on Android through Kidoz (https://github.com/Kidoz-SDK/kidoz-mobile-sdk, Direct/Android).
+// Kidoz is on Google Play's Families self-certified ads SDK list (net.kidoz.sdk:kidoz-android-native, 8.9.4 or later).
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.groundlearn'
+version = '1.0.0'
+
+android {
+  namespace "com.groundlearn.kidozads"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  implementation "net.kidoz.sdk:kidoz-android-native:11.0.0"
+}
