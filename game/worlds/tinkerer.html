@@ -1307,7 +1307,9 @@ function renderMission() {
   syncShow();
 }
 // Curio app: Show me sits beside the hint once the hint is open; the shell shows a reward ad before it runs.
-function syncShow() { const g = games[P.tab]; $('mShow').hidden = SHOWING || !g || !g.show || $('mHint').hidden || !$('mHint').textContent; $('mShow').textContent = window.curioTR ? '▶ करके दिखाओ (विज्ञापन)' : '▶ Show me (ad)'; }
+function syncShow() { const g = games[P.tab]; $('mShow').hidden = SHOWING || !g || !g.show || $('mHint').hidden || !$('mHint').textContent; $('mShow').textContent = window.curioTR ? (FREE_SHOW() ? '▶ करके दिखाओ' : '▶ करके दिखाओ (विज्ञापन)') : (FREE_SHOW() ? '▶ Show me' : '▶ Show me (ad)'); }
+/* curio: no "(ad)" on Show me for families with Ad-free (or a build without ads) */
+function FREE_SHOW() { try { return !!(CURIO && CURIO.showMeFree && CURIO.showMeFree()); } catch (e) { return false; } }
 $('mShow').onclick = () => { const g = games[P.tab]; if (!g || !g.show || SHOWING) return; const go = () => { SHOWING = true; syncShow(); Promise.resolve().then(() => g.show()).catch(() => {}).then(() => { SHOWING = false; syncShow(); }); }; if (CURIO && CURIO.showMe) CURIO.showMe(go); else go(); };
 // Curio: opening a hint goes through the shell (free hints, then an optional ad).
 $('mHintBtn').onclick = () => { const h = $('mHint'); const flip = () => { h.hidden = !h.hidden; $('mHintBtn').textContent = h.hidden ? 'Show hint' : 'Hide hint'; syncShow(); }; if (h.hidden && CURIO && CURIO.hint) CURIO.hint(flip); else flip(); };
