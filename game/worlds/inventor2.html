@@ -430,7 +430,7 @@ function setLevel(i) {
   if (teardown) { try { teardown(); } catch (e) {} teardown = null; }
   cur = Math.max(0, Math.min(levels.length - 1, i)); finished = false; solver = null;
   $('mMeta').textContent = T(L.name) + ' · ' + (HI ? 'स्तर ' : 'Level ') + (cur + 1) + ' / ' + levels.length + (done[cur] ? ' ✓' : '');
-  $('mText').textContent = T(levels[cur].t); $('stage').innerHTML = ''; $('ctrl').innerHTML = ''; hintReset(); $('mShow').textContent = HI ? '▶ करके दिखाओ (विज्ञापन)' : '▶ Show me (ad)';
+  $('mText').textContent = T(levels[cur].t); $('stage').innerHTML = ''; $('ctrl').innerHTML = ''; hintReset(); var freeShow = false; try { freeShow = !!(CUR && CUR.showMeFree && CUR.showMeFree()); } catch (e) {} /* curio: no "(ad)" with Ad-free */ $('mShow').textContent = HI ? (freeShow ? '▶ करके दिखाओ' : '▶ करके दिखाओ (विज्ञापन)') : (freeShow ? '▶ Show me' : '▶ Show me (ad)');
   var f = MOUNT[tab]; if (f) f(levels[cur]);
 }
 /* ---------------- Curio app: hints. Every level gets a clue made from its own numbers, and "Show me" does the level so the player can watch. ---------------- */

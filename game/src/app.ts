@@ -125,6 +125,9 @@ export function start(el: HTMLElement) {
       if (c.ads >= RULES.adHintsPerDay) { open(); return; }
       hintAsk(p, open);
     },
+    /** Whether "Show me" is free right now (Ad-free bought, or a build with no ads), so a world labels its button
+     * "Show me" instead of "Show me (ad)". A family who paid to remove ads never sees the word "ad". */
+    showMeFree(): boolean { return !active() || S.adFree || !adsOn; },
     /** "Show me" plays the level's solution. It always costs a reward ad (never a free hint), except for families who bought Ad-free. */
     showMe(open: () => void) {
       const p = active();
@@ -984,7 +987,7 @@ function parentCorner() {
     <div class="pc">
       ${locksOn ? fullSection() : !isWeb && (adsOn || S.adFree) ? `<section><h3>${t('adFree')}</h3>${S.adFree ? `<p>${t('adFreeOwned')}</p>` : `<p class="muted">${t('adFreeNote')}</p><div class="row-btns left"><button class="btn primary" id="pcBuy">${t('adFreeBuy')} · ${priceHtml()}</button></div>`}
         <button class="link" id="pcRestore">${t('restore')}</button></section>` : ''}
-      ${adsOn ? `<section class="kv"><span><b>${t('adHearts')}</b><small>${t('adHeartsNote')}</small></span>${toggle('pcAdH', S.adsForHearts)}</section>` : ''}
+      ${adsOn && !S.adFree ? `<section class="kv"><span><b>${t('adHearts')}</b><small>${t('adHeartsNote')}</small></span>${toggle('pcAdH', S.adsForHearts)}</section>` : ''}
       <section class="kv"><span><b>${t('sound')}</b></span>${toggle('pcSound', S.sound)}</section>
       <section class="kv"><span><b>${t('musicLbl')}</b></span>${toggle('pcMusic', S.music !== false)}</section>
       <section class="kv"><span><b>${t('language')}</b></span><span class="seg"><button data-lang="en" aria-pressed="${S.lang === 'en'}">English</button><button data-lang="hi" aria-pressed="${S.lang === 'hi'}">हिंदी</button></span></section>
