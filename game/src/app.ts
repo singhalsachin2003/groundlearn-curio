@@ -143,7 +143,8 @@ export function start(el: HTMLElement) {
     /** Whether "Show me" is free right now (Ad-free bought, or a build with no ads), so a world labels its button
      * "Show me" instead of "Show me (ad)". A family who paid to remove ads never sees the word "ad". */
     showMeFree(): boolean { return !active() || S.adFree || !adsOn; },
-    /** "Show me" plays the level's solution. It always costs a reward ad (never a free hint), except for families who bought Ad-free. */
+    /** "Show me" plays the level's solution. It always costs a reward ad (never a free hint), except for families who bought Ad-free,
+     * and when no ad network has an ad to give (then it plays anyway: see hintAsk). */
     showMe(open: () => void) {
       const p = active();
       // A build without ads cannot ask for one, so "Show me" is simply free there.
@@ -809,10 +810,14 @@ function hintAsk(p: Profile, open: () => void, show = false) {
   const b = $('#hiAd') as HTMLButtonElement;
   b.onclick = () => {
     const id = ++adId; b.disabled = true; b.textContent = t('adLoading');
-    const off = (m: { t: string; id?: number; ok?: boolean }) => {
+    const off = (m: { t: string; id?: number; ok?: boolean; noAd?: boolean }) => {
       if (m.t !== 'rewarded' || m.id !== id) return;
       closeSheet();
-      if (m.ok) { hintUse(p, 'ad'); saveShell(); open(); toast(`💡 ${t('thanksAd')}`); } else toast(t('adFailed'), 'bad');
+      if (m.ok) { hintUse(p, 'ad'); saveShell(); open(); toast(`💡 ${t('thanksAd')}`); }
+      // No ad network had an ad (common where kids' ads are scarce): not the child's fault, so the hint or "Show me"
+      // they asked for plays anyway. It still counts toward the daily limit. Closing an ad early gives nothing.
+      else if (m.noAd) { hintUse(p, 'ad'); saveShell(); open(); toast(`🎁 ${t('noAdFree')}`); }
+      else toast(t('adFailed'), 'bad');
     };
     onNative(off as never); send({ t: 'rewarded', id });
   };

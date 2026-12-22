@@ -47,6 +47,12 @@ export const CONFIG = {
    * like Kidoz's own sample. Lighter ads than Android: full-screen only after a finished level, rewarded ads
    * only when a child chooses one, no banner. */
   kidoz: Platform.OS === 'ios' || Platform.OS === 'android' ? { publisherId: '15962', securityToken: 'ELBXRBIS0XTApV7MVI9RQsHl1dnsqwHV' } : null,
+  /** iOS only: SuperAwesome (AwesomeAds), the second kids-safe network, asked only when Kidoz has no ad (Kidoz answered
+   * "No offers" for India in Dec 2026). AdMob cannot be the backup on iOS: Apple's Kids Category (guideline 1.3) needs
+   * every ad creative reviewed by people, which SuperAwesome does and AdMob does not. Placement ids come from
+   * GroundLearn's SuperAwesome publisher account (one video placement for rewarded ads, one interstitial placement).
+   * 0 = not set up yet: that format simply has no backup. `testMode` shows SuperAwesome's test ads, for trying a build. */
+  superAwesome: Platform.OS === 'ios' ? { videoPlacementId: 0, interstitialPlacementId: 0, testMode: false } : null,
 };
 /** Length of a free trial taken at this moment, in days. */
 export const trialDaysAt = (ms: number) => (ms <= CONFIG.campaignUntil ? CONFIG.campaignTrialDays : CONFIG.trialDays);

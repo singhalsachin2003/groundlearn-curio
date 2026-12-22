@@ -152,7 +152,14 @@ function App() {
       case 'save': latestSave.current = JSON.stringify(m.data); AsyncStorage.setItem(SAVE_KEY, latestSave.current).catch(() => {}); break;
       case 'interstitial': if (!adFree.current) { setAdCover(true); if (!ads()?.showInterstitial(() => setAdCover(false))) setAdCover(false); } break;
       case 'banner': setBanner(adFree.current ? 'off' : m.mode); break;
-      case 'rewarded': { const a = ads(); setAdCover(true); const ok = adFree.current || !a ? false : await a.showRewarded(); setAdCover(false); toGame({ t: 'rewarded', id: m.id, ok, why: ok || !a ? undefined : a.lastError() }); break; }
+      case 'rewarded': {
+        const a = ads(); setAdCover(true);
+        const r = adFree.current || !a ? 'closed' : await a.showRewarded();
+        setAdCover(false);
+        // noAd: no network had an ad at all, so the game can give a help the child asked for anyway.
+        toGame({ t: 'rewarded', id: m.id, ok: r === 'earned', noAd: r === 'none', why: r === 'earned' || !a ? undefined : a.lastError() });
+        break;
+      }
       case 'buyAdFree': { const b = billing(); const r = b ? await b.buyAdFree() : { ok: false, message: 'Purchases are not available right now.' }; if (r.ok) setAdFree(true, undefined, undefined, r.until); toGame({ t: 'purchase', ok: r.ok, message: r.message }); break; }
       case 'startTrial': { const b = billing(); const r = b ? await b.startTrial() : { ok: false, end: 0, message: 'Purchases are not available right now.' }; if (r.end) toGame({ t: 'trial', end: r.end }); if (!r.ok) toGame({ t: 'purchase', ok: false, message: r.message }); break; }
       case 'restore': { const b = billing(); const back = b ? await b.restoreAdFree() : { ok: false, until: 0 }; const ok = back.ok; if (ok) setAdFree(true, undefined, undefined, back.until); toGame({ t: 'purchase', ok, message: ok ? undefined : `No earlier purchase was found on this ${Platform.OS === 'ios' ? 'Apple Account' : 'Google account'}.` }); break; }

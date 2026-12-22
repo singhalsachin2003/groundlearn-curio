@@ -9,9 +9,9 @@ export interface KidozAdsModule {
   showRewarded(): Promise<boolean>;
   /** Kidoz's reason for the last failure, or '' if nothing has gone wrong. */
   lastError(): string;
-  /** Android only: whether a full-screen Kidoz ad is loaded right now. */
+  /** Whether a full-screen Kidoz ad is loaded right now. */
   isInterstitialReady?(): boolean;
-  /** Android only: show a reward ad, waiting at most `waitSeconds` for one. 'none' means no ad came. */
+  /** Show a reward ad, waiting at most `waitSeconds` for one. 'none' means no ad came. */
   rewarded?(waitSeconds: number): Promise<'earned' | 'closed' | 'none'>;
 }
 

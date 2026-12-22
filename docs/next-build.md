@@ -1,4 +1,53 @@
-# Next build (iOS 0.2.2 and Android 9)
+# Next build (iOS 0.2.3 and Android 11)
+
+On `main` since 22 Dec 2026. iOS 0.2.2 is with Apple and Android 0.2.2 (build 10) with Google, so the next upload needs
+`version` 0.2.3 in `app/app.config.ts` (that also starts a new runtime version for updates).
+
+## In the build
+
+| Change | iOS | Android | Checked |
+|---|---|---|---|
+| When no ad network has an ad, "Show me" and an asked-for hint play anyway ("No ad right now, so this one is free!"). It still counts toward the 10-a-day limit. Closing an ad early still gives nothing. Hearts and double coins are unchanged | ✓ | ✓ | Browser check: 8 cases (watched, no ad, closed early, × Show me and hint) |
+| SuperAwesome as the second kids-safe network on iOS, asked only when Kidoz has no ad, for both rewarded and full-screen ads | ✓ | – | Type check. The Swift is first compiled by the build |
+| Kidoz on iOS now says whether a full-screen ad is loaded, and tells "no ad" apart from "closed early" (Android already did) | ✓ | – | Build |
+
+## Why SuperAwesome and not AdMob on iOS
+
+Curio Island is in Apple's Kids Category. Guideline 1.3 allows third-party ads only where every ad creative is reviewed by
+people. Kidoz and SuperAwesome do this; AdMob does not, and Kids Category apps with AdMob get rejected. Leaving the Kids
+Category does not help: an app that was in it must keep meeting its rules. On 22 Dec Kidoz answered every iPhone reward
+request from India with `errorCode: 10404 message: No offers` (no fill), which is what SuperAwesome is for.
+
+## Before the iOS build: switch SuperAwesome on
+
+The code ships with SuperAwesome off (placement ids are 0), so the build works without it.
+
+1. Get a SuperAwesome (AwesomeAds) publisher account: https://www.superawesome.com/ (they ask publishers to get in touch).
+   Add Curio Island (iOS, App Store id 6838385970) and create two placements: a **video** placement (rewarded) and an
+   **interstitial** placement.
+2. Put the two numbers in `app/src/config.ts` → `superAwesome.videoPlacementId` and `interstitialPlacementId`.
+3. Add SuperAwesome's line to `groundlearn.com/app-ads.txt` (their dashboard gives it).
+4. To try a build before the account is live, set `testMode: true` (shows SuperAwesome's test ads) and turn it off again
+   before the App Store build.
+
+The SDK is SuperAwesome 10.2.6. SuperAwesome now ships it only through Swift Package Manager, which an Expo module cannot
+use, so its own prebuilt framework is kept in `app/modules/superawesome-ads/ios/SuperAwesome.xcframework` (checked
+against the SHA-256 in their Package.swift). It declares Other Diagnostic Data, Advertising Data and Performance Data,
+none of it linked or used for tracking. All three are already on the App Store privacy label.
+
+## After the iOS build
+
+1. **App Review notes:** add SuperAwesome next to Kidoz, with its ad standards page
+   (https://www.superawesome.com/superawesome-ad-standards), since Apple asks for each network's documented human review.
+2. **App Store text:** the line about ads names Kidoz only. Once SuperAwesome is live, change it to "a few kid-safe ads
+   from Kidoz and SuperAwesome" (English) and "Kidoz और SuperAwesome के कुछ बच्चों के लिए सुरक्षित विज्ञापन" (Hindi).
+3. **Privacy policy** (groundlearn.com/curio/privacy): add SuperAwesome to the list of ad networks.
+4. **Test on the iPhone:** tap "Show me (ad)" a few times. With no ad from either network, the solution should play with
+   "No ad right now, so this one is free!". Parent Corner → Report a problem shows both networks' reasons.
+
+---
+
+# Shipped: iOS 0.2.2 and Android 0.2.2 (build 10)
 
 Everything here is on `main` (merged 14 Dec 2026). Build both apps from `main` when ready.
 

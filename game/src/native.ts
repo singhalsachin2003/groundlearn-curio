@@ -22,8 +22,9 @@ export type FromNative =
   /** `until` (ms): Ad-free comes from a promo code and ends then. Missing = owned for good. */
   | { t: 'adFree'; value: boolean; price?: string; was?: string; until?: number }
   | { t: 'redeem'; ok: boolean; reason?: 'invalid' | 'expired' | 'used_up' | 'already' | 'offline' | 'error'; until?: number }
-  /** `why`: on iPhone, the ad network's reason when no ad came (kept for the grown-ups' problem report). */
-  | { t: 'rewarded'; id: number; ok: boolean; why?: string }
+  /** `why`: the ad networks' reason when no ad came (kept for the grown-ups' problem report). `noAd`: no network had
+   * an ad at all (as opposed to the child closing it early), so help the child asked for is given anyway. */
+  | { t: 'rewarded'; id: number; ok: boolean; noAd?: boolean; why?: string }
   | { t: 'purchase'; ok: boolean; message?: string }
   /** The 7-day trial's end as the store reports it (0 = never started). */
   | { t: 'trial'; end: number }
@@ -68,7 +69,7 @@ export function send(m: ToNative) {
   if (webAds) {
     if (m.t === 'interstitial') { webInterstitial(); return; }
     if (m.t === 'banner') { webBanner(m.mode); return; }
-    if (m.t === 'rewarded') { webRewarded(ok => deliver({ t: 'rewarded', id: m.id, ok })); return; }
+    if (m.t === 'rewarded') { webRewarded((ok, noAd) => deliver({ t: 'rewarded', id: m.id, ok, noAd })); return; }
   }
   // Browser stand-ins so every flow can be tried without a phone.
   if (m.t === 'rewarded') setTimeout(() => deliver({ t: 'rewarded', id: m.id, ok: true }), 1200);

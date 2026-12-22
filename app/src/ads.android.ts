@@ -6,6 +6,7 @@ import mobileAds, { AdEventType, AgeRestrictedTreatment, InterstitialAd, MaxAdCo
 import Kidoz from '../modules/kidoz-ads';
 import { AD_UNITS } from './adUnits';
 import { CONFIG } from './config';
+import type { RewardOutcome } from './ads';
 
 /** Whether this build can show ads at all (the iOS build in ads.ts says false). */
 export const available = true;
@@ -68,32 +69,33 @@ function showAdMobInterstitial(onDone?: () => void): boolean {
   return true;
 }
 
-/** Load and show a reward ad: Kidoz first (up to 8 seconds), then AdMob if Kidoz had none. Resolves true only if the
- * child watched it to the reward. A child who closes a Kidoz ad early is not shown a second ad from AdMob. */
-export async function showRewarded(): Promise<boolean> {
+/** Load and show a reward ad: Kidoz first (up to 8 seconds), then AdMob if Kidoz had none. 'earned' only if the child
+ * watched it to the reward. A child who closes a Kidoz ad early is not shown a second ad from AdMob. 'none' means
+ * neither network had an ad (see hintAsk in game/src/app.ts). */
+export async function showRewarded(): Promise<RewardOutcome> {
   why = '';
   if (kidoz) {
     if (!kidozReady) await startKidoz();
     if (kidozReady) {
       const r = await kidoz.rewarded!(8).catch(e => { why = `Kidoz reward ad: ${String(e)}`; return 'none' as const; });
-      if (r !== 'none') return r === 'earned';
+      if (r !== 'none') return r;
     }
   }
   return showAdMobRewarded();
 }
 
-function showAdMobRewarded(): Promise<boolean> {
+function showAdMobRewarded(): Promise<RewardOutcome> {
   return new Promise(resolve => {
-    if (!ready) { resolve(false); return; }
+    if (!ready) { resolve('none'); return; }
     const ad = RewardedAd.createForAdRequest(AD_UNITS.rewarded, REQUEST);
     let earned = false, done = false;
-    const finish = (ok: boolean) => { if (done) return; done = true; clearTimeout(timer); unsub.forEach(u => u()); resolve(ok); };
-    const timer = setTimeout(() => { why = 'AdMob reward ad: none arrived within 12 seconds'; finish(false); }, 12_000); // no fill: give up rather than keep the child waiting
+    const finish = (r: RewardOutcome) => { if (done) return; done = true; clearTimeout(timer); unsub.forEach(u => u()); resolve(r); };
+    const timer = setTimeout(() => { why = 'AdMob reward ad: none arrived within 12 seconds'; finish('none'); }, 12_000); // no fill: give up rather than keep the child waiting
     const unsub = [
-      ad.addAdEventListener(RewardedAdEventType.LOADED, () => { clearTimeout(timer); ad.show().catch(() => finish(false)); }),
+      ad.addAdEventListener(RewardedAdEventType.LOADED, () => { clearTimeout(timer); ad.show().catch(() => finish('none')); }),
       ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => { earned = true; }),
-      ad.addAdEventListener(AdEventType.CLOSED, () => finish(earned)),
-      ad.addAdEventListener(AdEventType.ERROR, e => { why = `AdMob reward ad: ${String((e as { message?: string })?.message || e)}`; finish(false); }),
+      ad.addAdEventListener(AdEventType.CLOSED, () => finish(earned ? 'earned' : 'closed')),
+      ad.addAdEventListener(AdEventType.ERROR, e => { why = `AdMob reward ad: ${String((e as { message?: string })?.message || e)}`; finish('none'); }),
     ];
     ad.load();
   });

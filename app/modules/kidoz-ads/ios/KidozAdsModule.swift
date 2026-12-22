@@ -29,8 +29,17 @@ public class KidozAdsModule: Module {
 
     /// Load and show a rewarded ad. Resolves true only if the child watched it to the reward.
     AsyncFunction("showRewarded") { (promise: Promise) in
-      self.ads.showRewarded { earned in promise.resolve(earned) }
+      self.ads.rewarded(wait: 20) { outcome in promise.resolve(outcome == "earned") }
     }.runOnQueue(.main)
+
+    /// Load and show a rewarded ad, waiting at most `waitSeconds` for one. Resolves "earned", "closed" (shown but
+    /// closed before the reward) or "none" (no ad came), so the app can try its backup network on "none".
+    AsyncFunction("rewarded") { (waitSeconds: Double, promise: Promise) in
+      self.ads.rewarded(wait: waitSeconds) { outcome in promise.resolve(outcome) }
+    }.runOnQueue(.main)
+
+    /// Whether a full-screen ad is loaded and waiting, so the app can use its backup network when it is not.
+    Function("isInterstitialReady") { () -> Bool in self.ads.interstitialReady }
 
     /// Why the last start-up or ad did not work, in Kidoz's own words ("" when nothing has gone wrong).
     /// Kidoz gives no other way to see this on a phone, so it goes into the app's "Report a problem" email.
@@ -45,10 +54,13 @@ public class KidozAdsBridge: NSObject, KidozInitDelegate, KidozInterstitialDeleg
   private var interstitialLoading = false
   private var onInterstitialDone: ((Bool) -> Void)?
   private var rewarded: KidozRewardedAd?
-  private var onRewardedDone: ((Bool) -> Void)?
+  private var onRewardedDone: ((String) -> Void)?
   private var earned = false
   /// Kidoz's reason for the last failure, kept so a grown-up's problem report can say why no ad came.
   private(set) var lastError = ""
+
+  /// A full-screen ad is loaded and waiting (read from JavaScript, so kept as a plain flag).
+  private(set) var interstitialReady = false
 
   private func note(_ what: String) {
     lastError = what
@@ -75,11 +87,12 @@ public class KidozAdsBridge: NSObject, KidozInitDelegate, KidozInterstitialDeleg
   func showInterstitial(done: @escaping (Bool) -> Void) {
     guard let ad = interstitial, ad.isLoaded(), let vc = Self.topViewController() else { done(false); loadInterstitial(); return }
     interstitial = nil
+    interstitialReady = false
     onInterstitialDone = done
     ad.show(viewController: vc)
   }
 
-  public func onInterstitialAdLoaded(kidozInterstitialAd ad: KidozInterstitialAd) { interstitialLoading = false; interstitial = ad }
+  public func onInterstitialAdLoaded(kidozInterstitialAd ad: KidozInterstitialAd) { interstitialLoading = false; interstitial = ad; interstitialReady = true }
   public func onInterstitialAdFailedToLoad(kidozError error: KidozError) {
     note("full-screen ad did not load: \(error.description)")
     interstitialLoading = false
@@ -97,34 +110,35 @@ public class KidozAdsBridge: NSObject, KidozInitDelegate, KidozInterstitialDeleg
 
   // MARK: rewarded ads the child chose
 
-  func showRewarded(done: @escaping (Bool) -> Void) {
-    guard Kidoz.instance.isSDKInitialized() else { note("reward ad asked for before Kidoz had started"); done(false); return }
-    guard onRewardedDone == nil else { done(false); return }
+  /// Outcome "earned", "closed" or "none". No ad within `wait` seconds counts as "none": the child gets the button
+  /// back (or the backup network is asked) rather than being kept waiting.
+  func rewarded(wait: Double, done: @escaping (String) -> Void) {
+    guard Kidoz.instance.isSDKInitialized() else { note("reward ad asked for before Kidoz had started"); done("none"); return }
+    guard onRewardedDone == nil else { done("none"); return }
     onRewardedDone = done
     earned = false
     KidozRewardedAd.load(delegate: self)
-    // No ad within 20 seconds: give the button back rather than keep the child waiting.
-    DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+    DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
       guard let self = self, self.onRewardedDone != nil, self.rewarded == nil else { return }
-      self.note("reward ad: none arrived within 20 seconds")
-      self.finishRewarded(false)
+      self.note("reward ad: none arrived within \(Int(wait)) seconds")
+      self.finishRewarded("none")
     }
   }
 
-  private func finishRewarded(_ ok: Bool) { onRewardedDone?(ok); onRewardedDone = nil; rewarded = nil }
+  private func finishRewarded(_ outcome: String) { onRewardedDone?(outcome); onRewardedDone = nil; rewarded = nil }
 
   public func onRewardedAdLoaded(kidozRewardedAd ad: KidozRewardedAd) {
     guard onRewardedDone != nil else { return } // the game already gave up waiting
-    guard let vc = Self.topViewController() else { note("reward ad: no screen to show it on"); finishRewarded(false); return }
+    guard let vc = Self.topViewController() else { note("reward ad: no screen to show it on"); finishRewarded("none"); return }
     rewarded = ad
     ad.show(viewController: vc)
   }
-  public func onRewardedAdFailedToLoad(kidozError error: KidozError) { note("reward ad did not load: \(error.description)"); finishRewarded(false) }
+  public func onRewardedAdFailedToLoad(kidozError error: KidozError) { note("reward ad did not load: \(error.description)"); finishRewarded("none") }
   public func onRewardedAdShown(kidozRewardedAd ad: KidozRewardedAd) {}
   public func onRewardedImpression(kidozRewardedAd: KidozRewardedAd) {}
-  public func onRewardedAdFailedToShow(kidozRewardedAd: KidozRewardedAd, kidozError: KidozError) { note("reward ad did not show: \(kidozError.description)"); finishRewarded(false) }
+  public func onRewardedAdFailedToShow(kidozRewardedAd: KidozRewardedAd, kidozError: KidozError) { note("reward ad did not show: \(kidozError.description)"); finishRewarded("none") }
   public func onRewardReceived(kidozRewardedAd ad: KidozRewardedAd) { earned = true }
-  public func onRewardedAdClosed(kidozRewardedAd ad: KidozRewardedAd) { finishRewarded(earned) }
+  public func onRewardedAdClosed(kidozRewardedAd ad: KidozRewardedAd) { finishRewarded(earned ? "earned" : "closed") }
 
   /// The screen on top right now, so the ad is presented over the game.
   static func topViewController() -> UIViewController? {

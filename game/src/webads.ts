@@ -37,11 +37,12 @@ export function webInterstitial() {
 }
 
 /** A rewarded ad the child chose. `done(true)` only if the ad was watched to the end. */
-export function webRewarded(done: (ok: boolean) => void) {
-  if (!cfg || busy) { done(false); return; }
+/** `noAd` is true when no ad was shown at all (none to give, an ad blocker, a slow network), not when the child closed one. */
+export function webRewarded(done: (ok: boolean, noAd: boolean) => void) {
+  if (!cfg || busy) { done(false, !cfg); return; }
   busy = true;
   let ok = false, finished = false, showing = false;
-  const finish = () => { if (finished) return; finished = true; busy = false; done(ok); };
+  const finish = () => { if (finished) return; finished = true; busy = false; done(ok, !showing); };
   push({
     type: 'reward',
     name: 'curio-reward',
