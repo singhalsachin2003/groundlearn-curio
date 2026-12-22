@@ -37,7 +37,7 @@ Kept out of the repo. See `~/groundlearn-store-assets/PROMO-CODES-MASTER.md`, or
 - Dashboard: https://supabase.com/dashboard/project/sdomtcctsxtynglmxriu/functions
 
 **OTC Learn / Cornerstone (Android codes)**: bundled in the app, changed by an update (no store build).
-- OTC Learn: `otc-learning-app/src/data/promoCodes.ts` (commit 772e4e4, branch expo-58). Publish: set `version` to the live Android
+- OTC Learn: `otc-learning-app/src/data/promoCodes.ts` (commit 772e4e4, merged to main in PR #10). Publish: set `version` to the live Android
   version in `app.json` temporarily, then `eas update --channel production --environment production --platform android`, then restore it.
 - Cornerstone: `CornerStone/src/content/promoCodes.ts`.
 
@@ -63,9 +63,9 @@ function, then delete the test row from `curio_promo_redemptions` and lower `use
 
 ## 5. Still to do (nothing below is built or published yet)
 
-1. **LogiCubed**: code is committed on branch `promo-codes` (worktree `~/LogiCubed-promo`, commits 6a029fa and 23ae831), not pushed. Ship with the next build/update.
+1. **LogiCubed**: **merged to `main`** (PR #25, 22 Dec). Ships with the next build/update.
    Android code box plus an iPhone "Have an offer code?" button (commit after 6a029fa). Add the promo-code lines to LogiCubed's privacy page and Play Data safety.
-2. **Curio Island**: committed on `store-assets-android-ipad` (a66074f), not built. Next Android + iOS builds. Then rename the 7-day trial product in
+2. **Curio Island**: **merged to `main`** (PR #10, 22 Dec; main was merged into the branch first, all tests pass). Not built: ships with the next Android + iOS builds. Then rename the 7-day trial product in
    App Store Connect, and publish the privacy page / Play Data safety wording (`supabase/privacy-and-data-safety-wording.md`).
 3. Redeeming needs the updated app on the phone: until then the Android codes for Curio and LogiCubed do nothing.
 4. The campaign ends 31 Jan 2027: check usage, deactivate the Apple offers, retire codes.
