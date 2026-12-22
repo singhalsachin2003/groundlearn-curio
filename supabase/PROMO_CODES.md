@@ -63,7 +63,7 @@ function, then delete the test row from `curio_promo_redemptions` and lower `use
 
 ## 5. Still to do (nothing below is built or published yet)
 
-1. **LogiCubed**: code is committed on branch `promo-codes` (worktree `~/LogiCubed-promo`, commit 6a029fa), not pushed. Ship with the next build/update.
+1. **LogiCubed**: code is committed on branch `promo-codes` (worktree `~/LogiCubed-promo`, commits 6a029fa and 23ae831), not pushed. Ship with the next build/update.
    Android code box plus an iPhone "Have an offer code?" button (commit after 6a029fa). Add the promo-code lines to LogiCubed's privacy page and Play Data safety.
 2. **Curio Island**: committed on `store-assets-android-ipad` (a66074f), not built. Next Android + iOS builds. Then rename the 7-day trial product in
    App Store Connect, and publish the privacy page / Play Data safety wording (`supabase/privacy-and-data-safety-wording.md`).
