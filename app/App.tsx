@@ -45,7 +45,7 @@ const OPEN_OK = /^(https:\/\/(www\.)?groundlearn\.com\/|mailto:support@groundlea
 
 type FromGame =
   | { t: 'ready' } | { t: 'save'; data: Record<string, string> } | { t: 'interstitial' } | { t: 'banner'; mode: 'off' | 'space' | 'ad' } | { t: 'rewarded'; id: number }
-  | { t: 'buyAdFree' } | { t: 'startTrial' } | { t: 'restore' } | { t: 'redeem'; code: string } | { t: 'openUrl'; url: string } | { t: 'review' } | { t: 'exit' }
+  | { t: 'buyAdFree' } | { t: 'startTrial' } | { t: 'restore' } | { t: 'redeem'; code: string } | { t: 'offerCode' } | { t: 'openUrl'; url: string } | { t: 'review' } | { t: 'exit' }
   | { t: 'share'; text: string; png?: string };
 
 /** Open Android's share sheet with a message, or with a picture (the certificate). The game only sends this from behind the parent gate. */
@@ -91,7 +91,7 @@ function App() {
   // rebuilt from this, not from the save read at launch, which would undo every level finished since the app opened.
   const latestSave = useRef('{}');
   const [gen, setGen] = useState(0);
-  const bootScript = (save: string) => `window.__CURIO_SAVE = ${save}; window.__CURIO_PLATFORM = '${Platform.OS}'; window.__CURIO_ADS = ${!!ads()?.available}; window.__CURIO_LOCKS = ${CONFIG.locked}; window.__CURIO_CODES = ${CONFIG.codesOn}; window.__CURIO_TRIAL_DAYS = ${trialDaysAt(Date.now())}; window.__CURIO_VERSION = ${JSON.stringify(Constants.expoConfig?.version || '')}; true;`;
+  const bootScript = (save: string) => `window.__CURIO_SAVE = ${save}; window.__CURIO_PLATFORM = '${Platform.OS}'; window.__CURIO_ADS = ${!!ads()?.available}; window.__CURIO_LOCKS = ${CONFIG.locked}; window.__CURIO_CODES = ${CONFIG.codesOn}; window.__CURIO_OFFER_CODES = ${CONFIG.offerCodesOn}; window.__CURIO_TRIAL_DAYS = ${trialDaysAt(Date.now())}; window.__CURIO_VERSION = ${JSON.stringify(Constants.expoConfig?.version || '')}; true;`;
   const restartGame = useCallback(() => { setBoot(bootScript(latestSave.current)); setGen(g => g + 1); }, []);
   const adFree = useRef(false);
   const adFreeUntil = useRef(0); // a promo code's end (ms); 0 = Ad-free is for good, or off
@@ -163,6 +163,7 @@ function App() {
       case 'buyAdFree': { const b = billing(); const r = b ? await b.buyAdFree() : { ok: false, message: 'Purchases are not available right now.' }; if (r.ok) setAdFree(true, undefined, undefined, r.until); toGame({ t: 'purchase', ok: r.ok, message: r.message }); break; }
       case 'startTrial': { const b = billing(); const r = b ? await b.startTrial() : { ok: false, end: 0, message: 'Purchases are not available right now.' }; if (r.end) toGame({ t: 'trial', end: r.end }); if (!r.ok) toGame({ t: 'purchase', ok: false, message: r.message }); break; }
       case 'restore': { const b = billing(); const back = b ? await b.restoreAdFree() : { ok: false, until: 0 }; const ok = back.ok; if (ok) setAdFree(true, undefined, undefined, back.until); toGame({ t: 'purchase', ok, message: ok ? undefined : `No earlier purchase was found on this ${Platform.OS === 'ios' ? 'Apple Account' : 'Google account'}.` }); break; }
+      case 'offerCode': if (!(await billing()?.presentOfferCode())) toGame({ t: 'purchase', ok: false, message: 'The offer code page could not open. Please try again.' }); break;
       case 'redeem': {
         const b = billing(); const code = typeof m.code === 'string' ? m.code.trim().toUpperCase() : '';
         const r = b && /^[A-Z0-9-]{4,24}$/.test(code) ? await b.redeemCode(code) : { ok: false as const, reason: code ? 'error' as const : 'invalid' as const };

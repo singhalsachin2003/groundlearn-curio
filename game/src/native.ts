@@ -12,6 +12,8 @@ export type ToNative =
   | { t: 'restore' }
   /** Android: a promo code, typed by a grown-up in Parent Corner. */
   | { t: 'redeem'; code: string }
+  /** iOS: open Apple's own sheet for an App Store offer code. */
+  | { t: 'offerCode' }
   | { t: 'openUrl'; url: string }
   | { t: 'share'; text: string; png?: string }
   /** Ask the store for its own rating prompt (the system decides whether it actually shows). */
@@ -37,7 +39,7 @@ const rn = (window as unknown as { ReactNativeWebView?: RNWebView }).ReactNative
 export const inApp = !!rn;
 
 // Set by the app before the page loads (App.tsx boot script).
-const W = window as unknown as { __CURIO_PLATFORM?: string; __CURIO_ADS?: boolean; __CURIO_LOCKS?: boolean; __CURIO_CODES?: boolean; __CURIO_TRIAL_DAYS?: number; __CURIO_WEBADS?: WebAdsConfig };
+const W = window as unknown as { __CURIO_PLATFORM?: string; __CURIO_ADS?: boolean; __CURIO_LOCKS?: boolean; __CURIO_CODES?: boolean; __CURIO_OFFER_CODES?: boolean; __CURIO_TRIAL_DAYS?: number; __CURIO_WEBADS?: WebAdsConfig };
 /** Running inside the iOS app: a lighter ad profile (Apple Kids Category). */
 export const isIOS = W.__CURIO_PLATFORM === 'ios';
 /** False when the app around the game cannot show ads (the iOS build until its kids-certified
@@ -54,6 +56,8 @@ if (webAds) initWebAds(W.__CURIO_WEBADS!);
 /** Promo codes (30 days of Ad-free) are on: the Android app, and a plain browser for testing. Never on iOS (App Store 3.1.1),
  * and never on the public web version, which has no purchases. */
 export const codesOn = W.__CURIO_CODES === true || (!inApp && !isIOS && !isWeb && !locksOn);
+/** Apple's offer-code sheet is on: the iOS app only. The code is typed into Apple's sheet, never into the game. */
+export const offerCodesOn = isIOS && W.__CURIO_OFFER_CODES === true;
 /** Length of the free trial a new family gets: 7 days, longer during a campaign (the app decides). */
 export const trialDays = Number(W.__CURIO_TRIAL_DAYS) || 7;
 

@@ -11,10 +11,11 @@ def check(c, m):
     if not c: fails.append(m)
 TODAY = "new Date().toISOString().slice(0,10)"
 
-async def setup(b, locks, band='inventor', days=None):
+async def setup(b, locks, band='inventor', days=None, offer=False):
     pg = await b.new_page(viewport={'width': 430, 'height': 900})
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     if days: await pg.add_init_script(f"window.__CURIO_TRIAL_DAYS = {days};")
+    if offer: await pg.add_init_script("window.__CURIO_PLATFORM = 'ios'; window.__CURIO_CODES = false; window.__CURIO_OFFER_CODES = true; window.__sent = []; window.ReactNativeWebView = { postMessage: s => window.__sent.push(JSON.parse(s)) };")
     if locks: await pg.add_init_script("window.__CURIO_LOCKS = true; window.__CURIO_PLATFORM = 'ios'; window.__CURIO_ADS = false;")
     await pg.route('https://curio.test/', lambda r: r.fulfill(body=DIST, content_type='text/html'))
     await pg.goto('https://curio.test/'); await pg.wait_for_selector('#obNext')
@@ -38,6 +39,7 @@ async def main():
         # --- Android / browser: promo code
         pg, errs = await setup(b, False)
         await parent(pg); await pg.screenshot(path=str(OUT / 'code-box.png'), full_page=True)
+        check(await pg.locator('#pcOffer').count() == 0, 'no Apple offer-code button outside iOS')
         check(await pg.locator('#pcCode').count() == 1 and await pg.locator('#pcRedeem').count() == 1, 'Parent Corner has a promo code box')
         await pg.fill('#pcCode', 'x'); await pg.click('#pcRedeem')
         check('not right' in await pg.inner_text('#pcCodeMsg'), 'a malformed code is refused on the spot')
@@ -61,6 +63,16 @@ async def main():
         await pg.click('#pcBuy'); await pg.wait_for_selector('#emSkip'); await pg.click('#emSkip'); await pg.wait_for_timeout(1200)
         check(await pg.evaluate("[window.__shell.S.adFree, window.__shell.S.adFreeUntil || 0]") == [True, 0], 'buying Ad-free is for good (no end date)')
         check(not errs, f'no page errors (android) {errs[:2]}'); await pg.close()
+        # --- iOS as it ships (every level open): Apple's offer-code sheet, and no code box of our own
+        pg, errs = await setup(b, False, offer=True)
+        await parent(pg); await pg.screenshot(path=str(OUT / 'ios-offer.png'), full_page=True)
+        check(await pg.locator('#pcOffer').count() == 1 and await pg.locator('#pcCode').count() == 0, 'iOS: offer-code button, no code box')
+        await pg.click('#pcOffer')
+        check(await pg.evaluate("window.__sent.filter(m => m.t === 'offerCode').length") == 1, 'iOS: the button asks the app for the Apple sheet once')
+        await pg.evaluate("window.curioNative.receive({ t: 'adFree', value: true })"); await pg.wait_for_timeout(300)
+        if await sheet_kind(pg) != 'parent': await parent(pg)
+        check(await pg.locator('#pcOffer').count() == 0 and await pg.evaluate("window.__shell.S.adFree") is True, 'iOS: redeemed = Ad-free for good, button gone')
+        check(not errs, f'no page errors (ios offer) {errs[:2]}'); await pg.close()
         # --- iOS: no code box at all, and the campaign trial is 30 days
         pg, errs = await setup(b, True, days=30)
         await parent(pg); txt = await pg.inner_text('.pc')

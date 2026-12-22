@@ -39,6 +39,8 @@ export const CONFIG = {
   /** Android only: promo codes (30 days of Ad-free) are checked by the Supabase function `promo-redeem` (supabase/functions).
    * iOS has none: App Store guideline 3.1.1 does not allow an app's own codes to unlock content. */
   codesOn: Platform.OS === 'android',
+  /** iOS only: Apple's own sheet for App Store offer codes (App Store Connect > the unlock product > Offer Codes), which 3.1.1 does allow. */
+  offerCodesOn: ios,
   redeemUrl: 'https://sdomtcctsxtynglmxriu.supabase.co/functions/v1/promo-redeem',
   redeemKey: 'sb_publishable_ehjKPBQNhkFnBVRCawIjAA_vLyVADVI', // the same public key as the parent-email form
   /** Kidoz, the kids-certified ad network: the only network on iOS (Apple Kids Category), and tried before AdMob on

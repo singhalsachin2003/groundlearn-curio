@@ -13,6 +13,8 @@ On `main` since 22 Dec 2026. iOS 0.2.2 is with Apple and Android 0.2.2 (build 10
 | Full-screen ads may also come when a child starts the next level after finishing one (before, only when leaving a lab), never while a card is open | ✓ | ✓ | Browser check: iOS and Android, 5 steps each, plus Ad-free and the first 3 minutes |
 | iOS full-screen ads use Android's limits: 2.5 minutes apart after a finished level (was 5), up to 8 a session (was 4). Still none in the first 3 minutes, no banner and no double-coins ad on iOS | ✓ | – | Same check |
 | The double-coins offer is skipped when a full-screen ad has just come between levels, so two ads are never stacked | – | ✓ | Code |
+| Promo code box in Parent Corner: `CURIO30` and the single-use codes give 30 days of Ad-free (`supabase/PROMO_CODES.md`) | – | ✓ | `game/tests/promo.py`; server tested live |
+| "Have an offer code?" in Parent Corner opens Apple's own sheet; `CURIOGIFT` gives Remove Ads free, for good (500 uses, until 31 Jan 2027) | ✓ | – | `game/tests/promo.py`. Try on a phone with a sandbox code from the same offer page |
 
 ## Why SuperAwesome and not AdMob on iOS
 

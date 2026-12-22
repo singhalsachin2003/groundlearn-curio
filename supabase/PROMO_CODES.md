@@ -7,7 +7,7 @@ Set up 22 Dec 2026. All campaign codes end **31 Jan 2027** (Cornerstone's Androi
 
 | App | Android | iPhone |
 |---|---|---|
-| **Curio Island** | `CURIO30` = 30 days Ad-free (up to 1000 phones), plus 25 single-use `CUR-…` codes. Enter in Parent Corner → "Have a code?" | The free trial is 30 days for trials started on or before 31 Jan 2027 (7 days after). No code. **Needs the new build.** |
+| **Curio Island** | `CURIO30` = 30 days Ad-free (up to 1000 phones), plus 25 single-use `CUR-…` codes. Enter in Parent Corner → "Have a code?" | `CURIOGIFT` = free **permanent** Remove Ads, 500 redemptions, first-time buyers. **Live** by link; the "Have an offer code?" button in Parent Corner comes with 0.2.3. (No 30-day trial: the iOS free version is switched off.) |
 | **LogiCubed** | `LOGICUBED30` = 30 days ad-free (up to 1000 phones), plus 25 single-use `LGC-…` codes. Enter on the Remove Ads screen → "Have a code?" **Needs the next build/update.** | `LOGICUBEDGIFT` = free **permanent** Remove Ads, 500 redemptions, first-time buyers. Redeem by link, or (after the next build) the "Have an offer code?" button on the Remove Ads screen. |
 | **OTC Learn** | `OTCLAUNCH` = 30 days full access. **Live** (update published 22 Dec, Android 1.4.0). | `OTCLEARNGIFT` = free **permanent** unlock, 500 redemptions. **Live.** |
 | **Cornerstone** | `CORNERSTONE30` = 30 days full access, valid to 30 Jun 2027. **Live** (in builds 1.3.1). | `CORNERSTONEGIFT` = free **permanent** unlock, 500 redemptions. **Live.** |
@@ -19,6 +19,7 @@ Do not describe the iPhone codes as "30 days".
 iPhone redeem links (tap on an iPhone; first-time buyers only):
 - Cornerstone: https://apps.apple.com/redeem?ctx=offercodes&id=6839031817&code=CORNERSTONEGIFT
 - OTC Learn:   https://apps.apple.com/redeem?ctx=offercodes&id=6839031693&code=OTCLEARNGIFT
+- Curio Island: https://apps.apple.com/redeem?ctx=offercodes&id=6838385970&code=CURIOGIFT
 - LogiCubed:   https://apps.apple.com/redeem?ctx=offercodes&id=6840308295&code=LOGICUBEDGIFT
 In the app: Cornerstone and OTC Learn show "Have an offer code?" on the paywall. LogiCubed's button (Remove Ads screen) is committed and ships with the next build; until then use the link.
 
@@ -42,7 +43,7 @@ Kept out of the repo. See `~/groundlearn-store-assets/PROMO-CODES-MASTER.md`, or
 - Cornerstone: `CornerStone/src/content/promoCodes.ts`.
 
 **Apple offer codes** (App Store Connect → app → Distribution → In-App Purchases → the unlock product → Offer Codes → "Launch gift Jan 2027"):
-- Cornerstone `cornerstone_unlock` (Apple ID 6839032646), OTC Learn `otc_learn_unlock` (6839032426), LogiCubed `logicubed_ad_free` (6840308241).
+- Cornerstone `cornerstone_unlock` (Apple ID 6839032646), OTC Learn `otc_learn_unlock` (6839032426), LogiCubed `logicubed_ad_free` (6840308241), Curio Island `curio_full_island` (6838388105).
 - Deactivate a code or the whole offer there to stop it early.
 
 ## 4. How to
@@ -65,8 +66,7 @@ function, then delete the test row from `curio_promo_redemptions` and lower `use
 
 1. **LogiCubed**: **merged to `main`** (PR #25, 22 Dec). Ships with the next build/update.
    Android code box plus an iPhone "Have an offer code?" button (commit after 6a029fa). Add the promo-code lines to LogiCubed's privacy page and Play Data safety.
-2. **Curio Island**: **merged to `main`** (PR #10, 22 Dec; main was merged into the branch first, all tests pass). Not built: ships with the next Android + iOS builds. Then rename the 7-day trial product in
-   App Store Connect, and publish the privacy page / Play Data safety wording (`supabase/privacy-and-data-safety-wording.md`).
+2. **Curio Island**: **merged to `main`** (PR #10, 22 Dec; main was merged into the branch first, all tests pass). Not built: ships with the next Android + iOS builds. Then publish the privacy page / Play Data safety wording (`supabase/privacy-and-data-safety-wording.md`).
 3. Redeeming needs the updated app on the phone: until then the Android codes for Curio and LogiCubed do nothing.
 4. The campaign ends 31 Jan 2027: check usage, deactivate the Apple offers, retire codes.
 5. Privacy note: the app sends only the typed code and the anonymous RevenueCat ID to the function.

@@ -4,7 +4,7 @@ import { t, setLang, getLang, type Key } from './i18n';
 import { applyUiScale, uiScale } from './scale';
 import { LABS, COMING, NEW_LABS, WORLD_SAVE_KEY, LEVEL_FIELDS, FOUND_FIELDS, labProgress, type Band, type Lab, type WorldId } from './labs';
 import { S, RULES, active, addProfile, removeProfile, resetProgress, saveShell, readSlot, loadWorldSave, storeWorldSave, regen, msToNextHeart, loseHeart, gainHeart, buyHeart, adHeartsLeft, countAdHeart, addCoins, snapshot, onSave, type Profile } from './state';
-import { send, onNative, inApp, isIOS, isWeb, realAds, adsOn, locksOn, codesOn, trialDays } from './native';
+import { send, onNative, inApp, isIOS, isWeb, realAds, adsOn, locksOn, codesOn, offerCodesOn, trialDays } from './native';
 import { startOfflineGuard, refreshOfflineGuard } from './offline';
 import { mountWorld, unmountWorld, worldDialogOpen, worldEscape, setWorldLang, loadWorld, preloadWorlds } from './worlds';
 import { mascot, chestSvg, setOutfit, MASCOT, WEAR, type Mood } from './mascot';
@@ -963,7 +963,7 @@ function adFreeSection() {
   const code = codesOn && !S.adFree ? `<section><h3>🎟️ ${t('codeTitle')}</h3><p class="muted">${t('codeNote')}</p>
     <input id="pcCode" class="input" type="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="${t('codePlaceholder')}" aria-label="${t('codeTitle')}">
     <div class="row-btns left"><button class="btn" id="pcRedeem">${t('codeBtn')}</button></div><p id="pcCodeMsg" role="status"></p></section>` : '';
-  return `<section><h3>${t('adFree')}</h3>${body}<button class="link" id="pcRestore">${t('restore')}</button></section>${code}`;
+  return `<section><h3>${t('adFree')}</h3>${body}<button class="link" id="pcRestore">${t('restore')}</button>${offerCodesOn && !S.adFree ? ` <button class="link" id="pcOffer">${t('offerCodeBtn')}</button>` : ''}</section>${code}`;
 }
 
 const SUPPORT_EMAIL = 'support@groundlearn.com';
@@ -1039,6 +1039,7 @@ function parentCorner() {
     <div class="row-btns"><button class="btn primary" data-close>${t('close')}</button></div>`);
   document.getElementById('pcBuy')?.addEventListener('click', () => emailAsk());
   document.getElementById('pcRestore')?.addEventListener('click', () => send({ t: 'restore' }));
+  document.getElementById('pcOffer')?.addEventListener('click', () => send({ t: 'offerCode' }));
   const redeem = () => {
     const code = ($('#pcCode') as HTMLInputElement).value.trim().toUpperCase().replace(/\s+/g, '');
     if (!code || codeAsked) return;

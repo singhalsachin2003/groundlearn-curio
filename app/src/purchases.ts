@@ -100,6 +100,13 @@ export async function restoreAdFree(): Promise<{ ok: boolean; until?: number }> 
   try { const info = await Purchases.restorePurchases(); return { ok: owns(info), until: promoEnd(info) }; } catch { return { ok: false }; }
 }
 
+/** iOS only: opens Apple's sheet for redeeming an App Store offer code. True when it was shown; the unlock itself then arrives
+ * through the customer-info listener once Apple confirms the redemption. */
+export async function presentOfferCode(): Promise<boolean> {
+  if (!configured || !CONFIG.offerCodesOn) return false;
+  try { await Purchases.presentCodeRedemptionSheet(); return true; } catch { return false; }
+}
+
 export type RedeemResult = { ok: true; until: number } | { ok: false; reason: 'invalid' | 'expired' | 'used_up' | 'already' | 'offline' | 'error' };
 
 /** Android only. Sends the code and this install's anonymous RevenueCat id to the `promo-redeem` function, which checks the code
