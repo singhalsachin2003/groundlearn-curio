@@ -348,3 +348,7 @@ s.was{text-decoration-thickness:2px;opacity:.7;font-weight:600;margin-right:2px}
   .bubble{font-size:12px;padding:6px 9px;margin-bottom:18px}
   .home{padding-top:0;gap:8px}.hero{width:96px;height:96px}.logo b{font-size:32px}
 }
+
+/* Promo code box in Parent Corner */
+.pc #pcCode{text-transform:uppercase;letter-spacing:.08em}
+.pc #pcCodeMsg:empty{display:none}

@@ -27,4 +27,15 @@ export const CONFIG = {
    * The store records when it was taken, so the trial cannot restart by reinstalling. Empty on Android. */
   trialProductId: Platform.OS === 'ios' ? 'curio_trial_7day' : '',
   trialDays: 7,
+  /** Starting campaign: a trial taken on or before this moment runs `campaignTrialDays` instead of `trialDays`. The store
+   * records when each trial was taken, so earlier and later trials keep their own length. Set 0 to end the campaign. */
+  campaignUntil: Date.parse('2027-01-31T23:59:59+05:30'),
+  campaignTrialDays: 30,
+  /** Android only: promo codes (30 days of Ad-free) are checked by the Supabase function `promo-redeem` (supabase/functions).
+   * iOS has none: App Store guideline 3.1.1 does not allow an app's own codes to unlock content. */
+  codesOn: Platform.OS === 'android',
+  redeemUrl: 'https://sdomtcctsxtynglmxriu.supabase.co/functions/v1/promo-redeem',
+  redeemKey: 'sb_publishable_ehjKPBQNhkFnBVRCawIjAA_vLyVADVI', // the same public key as the parent-email form
 };
+/** Length of a free trial taken at this moment, in days. */
+export const trialDaysAt = (ms: number) => (ms <= CONFIG.campaignUntil ? CONFIG.campaignTrialDays : CONFIG.trialDays);

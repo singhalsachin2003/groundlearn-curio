@@ -55,6 +55,8 @@ export interface Shell {
   music?: boolean;
   adsForHearts: boolean;
   adFree: boolean;
+  /** When Ad-free comes from a promo code, the moment it ends (ms since 1970); 0 or missing = owned for good. */
+  adFreeUntil?: number;
   seenRules?: boolean;
   /** 'given' or 'skipped' once a grown-up has answered the email question (the address itself is never kept on the device). */
   parentEmail?: 'given' | 'skipped';

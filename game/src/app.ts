@@ -4,7 +4,7 @@ import { t, setLang, getLang, type Key } from './i18n';
 import { applyUiScale, uiScale } from './scale';
 import { LABS, COMING, NEW_LABS, WORLD_SAVE_KEY, LEVEL_FIELDS, FOUND_FIELDS, labProgress, type Band, type Lab, type WorldId } from './labs';
 import { S, RULES, active, addProfile, removeProfile, resetProgress, saveShell, readSlot, loadWorldSave, storeWorldSave, regen, msToNextHeart, loseHeart, gainHeart, buyHeart, adHeartsLeft, countAdHeart, addCoins, snapshot, onSave, type Profile } from './state';
-import { send, onNative, inApp, isIOS, adsOn, locksOn } from './native';
+import { send, onNative, inApp, isIOS, adsOn, locksOn, codesOn, trialDays } from './native';
 import { mountWorld, unmountWorld, worldDialogOpen, worldEscape, setWorldLang } from './worlds';
 import { mascot, chestSvg, setOutfit, MASCOT, WEAR, type Mood } from './mascot';
 import { createIsland, ZONE_OF, GROWTH, type Island, type ZoneId, type ZoneState } from './island';
@@ -48,6 +48,12 @@ let price = '₹149';
 /** During a sale: the regular price, shown struck through before the sale price. Empty otherwise. */
 let wasPrice = '';
 /** The price as shown on buy buttons: "<s>₹149</s> ₹99" during a sale, else just the price. */
+/** A trial string with its length in: 7 days, longer during a campaign (the app sets it). */
+const tn = (k: Key) => t(k).replace(/\{days\}/g, String(trialDays));
+const fmtDate = (ms: number) => new Date(ms).toLocaleDateString(getLang() === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long' });
+/** Ad-free from a promo code that has run out: back to the free version. (The app also tells us when it comes to the front.) */
+function expireAdFree() { if (S.adFree && S.adFreeUntil && Date.now() >= S.adFreeUntil) { S.adFree = false; S.adFreeUntil = 0; saveShell(); } }
+let codeAsked = false;
 const priceHtml = () => wasPrice ? `<s class="was">${esc(wasPrice)}</s> ${esc(price)}` : esc(price);
 let island: Island | null = null;
 const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -89,14 +95,23 @@ export function start(el: HTMLElement) {
   });
 
   onNative(m => {
-    if (m.t === 'adFree') { S.adFree = m.value; syncBanner(!$('#islandHost').hidden); if (m.price) { price = m.price; wasPrice = m.was || ''; } saveShell(); refreshPills(); if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') parentCorner(); }
+    if (m.t === 'adFree') { S.adFree = m.value; S.adFreeUntil = m.value && m.until ? m.until : 0; syncBanner(!$('#islandHost').hidden); if (m.price) { price = m.price; wasPrice = m.was || ''; } saveShell(); refreshPills(); if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') parentCorner(); }
     if (m.t === 'purchase' && !m.ok && m.message) toast(m.message);
     // A purchase or trial that did not go through: redraw Parent Corner so its buttons work again.
     if (m.t === 'purchase' && !m.ok) { trialAsked = false; if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') parentCorner(); }
     if (m.t === 'trial') {
       S.trialEnd = m.end; saveShell();
-      if (trialAsked && m.end > Date.now()) { trialAsked = false; toast(`⏳ ${t('trialStarted')}`); }
+      if (trialAsked && m.end > Date.now()) { trialAsked = false; toast(`⏳ ${tn('trialStarted')}`); }
       if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') parentCorner();
+    }
+    if (m.t === 'redeem') {
+      const why = { invalid: 'codeInvalid', expired: 'codeExpired', used_up: 'codeUsedUp', already: 'codeAlready', offline: 'codeOffline', error: 'codeError' } as const;
+      const text = m.ok ? t('codeOk').replace('{date}', fmtDate(m.until || Date.now() + 30 * 86_400_000)) : t(why[m.reason || 'error']);
+      codeAsked = false;
+      if (m.ok) toast(text);
+      const box = document.getElementById('pcCodeMsg'), btn = document.getElementById('pcRedeem') as HTMLButtonElement | null;
+      if (box) { box.textContent = text; box.className = m.ok ? 'trial' : 'err'; }
+      if (btn) btn.disabled = false;
     }
     if (m.t === 'back') onBack();
   });
@@ -409,6 +424,7 @@ function chestSheet() {
 }
 
 function hub() {
+  expireAdFree();
   clearChip();
   const p = active(); if (!p) return players();
   setOutfit(p.wear);
@@ -649,10 +665,10 @@ function lockSheet(labId: string, kind: 'level' | 'found') {
  * Before the trial starts it says how long it lasts, what locks again afterwards and what the unlock costs. */
 function fullSection() {
   const end = S.trialEnd || 0, now = Date.now(), left = Math.max(1, Math.ceil((end - now) / 86_400_000));
-  const when = new Date(end).toLocaleDateString(getLang() === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long' });
+  const when = fmtDate(end);
   const trial = end > now ? `<p class="trial">⏳ ${t('trialLeft').replace('{n}', left === 1 ? t('trialDay') : t('trialDays').replace('{n}', String(left))).replace('{date}', esc(when))}</p>`
     : end ? `<p class="muted">${t('trialOver')}</p>`
-    : `<p class="muted">${t('trialNote').replace('{price}', priceHtml())}</p><div class="row-btns left"><button class="btn" id="pcTrial">${t('trialStart')}</button></div>`;
+    : `<p class="muted">${tn('trialNote').replace('{price}', priceHtml())}</p><div class="row-btns left"><button class="btn" id="pcTrial">${tn('trialStart')}</button></div>`;
   return `<section><h3>${t('fullTitle')}</h3>${S.adFree ? `<p>${t('fullOwned')}</p>`
     : `<p class="muted">${t('fullFree')}</p>${trial}<p class="muted">${t('fullNote')}</p><div class="row-btns left"><button class="btn primary" id="pcBuy">${t('fullBuy')} · ${priceHtml()}</button></div>`}
     <button class="link" id="pcRestore">${t('restore')}</button></section>`;
@@ -800,7 +816,20 @@ function report(p: Profile) {
   $('#repBack').onclick = () => parentCorner();
 }
 
+/** Android's Ad-free block: the one-time purchase, or "until {date}" while a promo code runs, and the code box. */
+function adFreeSection() {
+  const promo = S.adFree && (S.adFreeUntil || 0) > Date.now();
+  const buy = `<div class="row-btns left"><button class="btn primary" id="pcBuy">${t('adFreeBuy')} · ${priceHtml()}</button></div>`;
+  const body = S.adFree && !promo ? `<p>${t('adFreeOwned')}</p>`
+    : `${promo ? `<p class="trial">🎟️ ${t('adFreePromo').replace('{date}', esc(fmtDate(S.adFreeUntil!)))}</p>` : ''}<p class="muted">${t('adFreeNote')}</p>${buy}`;
+  const code = codesOn && !S.adFree ? `<section><h3>🎟️ ${t('codeTitle')}</h3><p class="muted">${t('codeNote')}</p>
+    <input id="pcCode" class="input" type="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="${t('codePlaceholder')}" aria-label="${t('codeTitle')}">
+    <div class="row-btns left"><button class="btn" id="pcRedeem">${t('codeBtn')}</button></div><p id="pcCodeMsg" role="status"></p></section>` : '';
+  return `<section><h3>${t('adFree')}</h3>${body}<button class="link" id="pcRestore">${t('restore')}</button></section>${code}`;
+}
+
 function parentCorner() {
+  expireAdFree();
   const toggle = (id: string, on: boolean) => `<button class="tog" id="${id}" role="switch" aria-checked="${on}">${on ? t('on') : t('off')}</button>`;
   const plist = S.profiles.map(p => {
     const found = LABS.reduce((s, l) => s + (l.progress.kind === 'found' ? labProgress(l, readSlot(p.id, l.world)) : 0), 0);
@@ -815,8 +844,7 @@ function parentCorner() {
   }).join('');
   sheet('parent', `<h2>${t('parentCorner')}</h2>
     <div class="pc">
-      ${locksOn ? fullSection() : adsOn || S.adFree ? `<section><h3>${t('adFree')}</h3>${S.adFree ? `<p>${t('adFreeOwned')}</p>` : `<p class="muted">${t('adFreeNote')}</p><div class="row-btns left"><button class="btn primary" id="pcBuy">${t('adFreeBuy')} · ${priceHtml()}</button></div>`}
-        <button class="link" id="pcRestore">${t('restore')}</button></section>` : ''}
+      ${locksOn ? fullSection() : adsOn || S.adFree ? adFreeSection() : ''}
       ${adsOn ? `<section class="kv"><span><b>${t('adHearts')}</b><small>${t('adHeartsNote')}</small></span>${toggle('pcAdH', S.adsForHearts)}</section>` : ''}
       <section class="kv"><span><b>${t('sound')}</b></span>${toggle('pcSound', S.sound)}</section>
       <section class="kv"><span><b>${t('voice')}</b></span>${toggle('pcVoice', S.voice !== false)}</section>
@@ -831,6 +859,14 @@ function parentCorner() {
     <div class="row-btns"><button class="btn primary" data-close>${t('close')}</button></div>`);
   document.getElementById('pcBuy')?.addEventListener('click', () => emailAsk());
   document.getElementById('pcRestore')?.addEventListener('click', () => send({ t: 'restore' }));
+  const redeem = () => {
+    const code = ($('#pcCode') as HTMLInputElement).value.trim().toUpperCase().replace(/\s+/g, '');
+    if (!code || codeAsked) return;
+    if (!/^[A-Z0-9-]{4,24}$/.test(code)) { const b = $('#pcCodeMsg'); b.textContent = t('codeInvalid'); b.className = 'err'; return; }
+    codeAsked = true; ($('#pcRedeem') as HTMLButtonElement).disabled = true; $('#pcCodeMsg').textContent = ''; send({ t: 'redeem', code });
+  };
+  document.getElementById('pcRedeem')?.addEventListener('click', redeem);
+  document.getElementById('pcCode')?.addEventListener('keydown', e => { if ((e as KeyboardEvent).key === 'Enter') redeem(); });
   document.getElementById('pcTrial')?.addEventListener('click', e => { (e.currentTarget as HTMLButtonElement).disabled = true; trialAsked = true; send({ t: 'startTrial' }); });
   document.getElementById('pcAdH')?.addEventListener('click', () => { S.adsForHearts = !S.adsForHearts; saveShell(); parentCorner(); });
   $('#pcSound').onclick = () => { S.sound = !S.sound; saveShell(); music(!$('#islandHost').hidden && S.sound && S.music !== false); parentCorner(); };
