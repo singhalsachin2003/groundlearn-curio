@@ -10,6 +10,9 @@ On `main` since 22 Dec 2026. iOS 0.2.2 is with Apple and Android 0.2.2 (build 10
 | When no ad network has an ad, "Show me" and an asked-for hint play anyway ("No ad right now, so this one is free!"). It still counts toward the 10-a-day limit. Closing an ad early still gives nothing. Hearts and double coins are unchanged | ✓ | ✓ | Browser check: 8 cases (watched, no ad, closed early, × Show me and hint) |
 | SuperAwesome as the second kids-safe network on iOS, asked only when Kidoz has no ad, for both rewarded and full-screen ads | ✓ | – | Type check. The Swift is first compiled by the build |
 | Kidoz on iOS now says whether a full-screen ad is loaded, and tells "no ad" apart from "closed early" (Android already did) | ✓ | – | Build |
+| Full-screen ads may also come when a child starts the next level after finishing one (before, only when leaving a lab), never while a card is open | ✓ | ✓ | Browser check: iOS and Android, 5 steps each, plus Ad-free and the first 3 minutes |
+| iOS full-screen ads use Android's limits: 2.5 minutes apart after a finished level (was 5), up to 8 a session (was 4). Still none in the first 3 minutes, no banner and no double-coins ad on iOS | ✓ | – | Same check |
+| The double-coins offer is skipped when a full-screen ad has just come between levels, so two ads are never stacked | – | ✓ | Code |
 
 ## Why SuperAwesome and not AdMob on iOS
 

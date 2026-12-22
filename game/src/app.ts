@@ -44,7 +44,7 @@ const openToday = (lab: string) => { const p = active(); return !!p && dailyFor(
 const labOpen = (lab: string) => unlocked() || openToday(lab);
 let trialAsked = false;
 let lastLabId = '';
-let lastOut = 0, lastAd = 0, adsShown = 0, levelThisVisit = false, bannerMode = 'off', bannerTimer = 0;
+let lastOut = 0, lastAd = 0, adsShown = 0, levelThisVisit = false, levelSinceBreak = false, bannerMode = 'off', bannerTimer = 0;
 /** Shown until the store reports the real price (Ad-free on Android, the whole-island unlock on iOS; both ₹149). */
 let price = '₹149';
 /** During a sale: the regular price, shown struck through before the sale price. Empty otherwise. */
@@ -158,8 +158,11 @@ export function start(el: HTMLElement) {
     /** A world asks before starting a level (0-based). Returns the level to start: the one asked for, or, in the
      * free version, the last free level with a friendly lock sheet on top. */
     levelOpen(lab: string, i: number): number {
-      if (i < RULES.freeLevels || labOpen(lab)) return i;
-      lockSheet(lab, 'level'); return RULES.freeLevels - 1;
+      if (i >= RULES.freeLevels && !labOpen(lab)) { lockSheet(lab, 'level'); return RULES.freeLevels - 1; }
+      // Starting the next level after finishing one is a natural break: the celebration and the level's question are
+      // over. A full-screen ad may come here (same limits as everywhere), never while a sheet is open.
+      if (levelSinceBreak && $('#sheet').hidden) { levelSinceBreak = false; maybeInterstitial(true); }
+      return i;
     },
     /** A discovery lab asks before recording a new discovery; `have` = how many it has already. */
     findOpen(lab: string, have: number): boolean {
@@ -199,7 +202,7 @@ function rewardDiff(world: WorldId, oldRaw: string | null, newRaw: string | null
       const nv = (b[field] || {}) as Record<string, unknown>;
       for (const [lvl, val] of Object.entries(nv)) {
         const key = `${lab}:${lvl}`, stars = typeof val === 'number' ? val : 0, had = p.levels[key];
-        if (had === undefined) { gained += RULES.coins.level + stars * RULES.coins.star; p.levels[key] = stars; notes.push(t('levelDone')); moved.add(lab); levelThisVisit = true; }
+        if (had === undefined) { gained += RULES.coins.level + stars * RULES.coins.star; p.levels[key] = stars; notes.push(t('levelDone')); moved.add(lab); levelThisVisit = true; levelSinceBreak = true; }
         else if (stars > had) { gained += (stars - had) * RULES.coins.star; p.levels[key] = stars; moved.add(lab); notes.push(`★ ${stars - had} ${stars - had === 1 ? t('star') : t('stars')}`); }
       }
     }
@@ -411,6 +414,7 @@ function clearChip() { dblChip?.remove(); dblChip = null; }
 /** After a level is finished in a lab: a small, optional chip for a few seconds. Ignoring it changes nothing. */
 function offerDouble(p: Profile, n: number) {
   clearChip(); if (n < RULES.doubleMin || !canDouble(p)) return;
+  if (Date.now() - lastAd < 15_000) return; // a full-screen ad just came between levels: no second ad offer on top
   const b = document.createElement('button'); b.className = 'btn primary dbl-chip'; b.textContent = t('dblBtn').replace('{n}', String(n)); dblChip = b;
   b.onclick = () => doubleCoins(p, n, b, clearChip);
   $('#app').appendChild(b); setTimeout(() => { if (dblChip === b && !b.disabled) clearChip(); }, 8000);
@@ -667,19 +671,20 @@ function leaveWorld() {
   unmountWorld(frame); frame = null; current = null;
   $('#world').hidden = true; $('#screen').hidden = false;
   hub(); checkBadges();
-  const finished = levelThisVisit; levelThisVisit = false;
+  const finished = levelThisVisit; levelThisVisit = false; levelSinceBreak = false;
   maybeInterstitial(finished);
 }
 
-/** Ads only at natural breaks: leaving a lab (sooner after a finished level). None in the first minutes, spaced out, capped per session.
- * iOS is lighter: only after a finished level, further apart and fewer per session. */
+/** Ads only at natural breaks: starting the next level after finishing one, or leaving a lab (sooner after a finished
+ * level). None in the first minutes, spaced out, capped per session. On iOS and the web, leaving a lab brings one only
+ * if a level was finished there. */
 function maybeInterstitial(afterLevel = false) {
   if (S.adFree || !realAds || !adsOn) return;
-  if ((isIOS || isWeb) && !afterLevel) return; // web: only after a finished level, like iOS
+  if ((isIOS || isWeb) && !afterLevel) return;
   const now = Date.now();
   if (now - sessionStart < RULES.ads.quietStartSec * 1000) return;
-  if (adsShown >= (isIOS ? RULES.adsIos.maxPerSession : RULES.ads.maxPerSession)) return;
-  const gap = (isIOS ? RULES.adsIos.levelGapSec : afterLevel ? RULES.ads.levelGapSec : RULES.ads.gapSec) * 1000;
+  if (adsShown >= RULES.ads.maxPerSession) return;
+  const gap = (afterLevel ? RULES.ads.levelGapSec : RULES.ads.gapSec) * 1000;
   if (lastAd && now - lastAd < gap) return;
   lastAd = now; adsShown++; send({ t: 'interstitial' });
 }

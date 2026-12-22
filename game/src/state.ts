@@ -91,9 +91,10 @@ export const RULES = {
   coins: { correct: 10, level: 20, star: 5, discovery: 15, daily: 10, mystery: 20 },
   /** Daily treasure chest: coins for chest 1 to 7, then the week repeats. Always shown up front, never random. */
   chest: [15, 15, 25, 20, 20, 30, 60],
+  /** Full-screen ads, same limits on every platform (iOS was lighter until 22 Dec 2026): none in the first 3 minutes,
+   * at least `gapSec` apart (`levelGapSec` after a finished level), at most `maxPerSession`. iOS still has no banner and
+   * no double-coins ad. */
   ads: { quietStartSec: 180, gapSec: 180, levelGapSec: 150, maxPerSession: 8 },
-  /** iOS (Apple Kids Category) is lighter: full-screen ads only after a finished level, further apart, fewer per session; no banner, no double-coins ad. */
-  adsIos: { levelGapSec: 300, maxPerSession: 4 },
   /** Free version (iOS until the island is unlocked or during the trial): levels per lab, and discoveries per discovery lab. */
   /** Store rating prompt: only once the players on this device have finished this many levels in all, at most
    * this many times ever, this many days apart, and only when a grown-up opens Parent Corner (behind the parent check). */
