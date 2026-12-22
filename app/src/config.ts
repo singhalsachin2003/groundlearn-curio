@@ -32,6 +32,15 @@ export const CONFIG = {
    * The store records when it was taken, so the trial cannot restart by reinstalling. Empty on Android. */
   trialProductId: ios && IOS_FREE_VERSION ? 'curio_trial_7day' : '',
   trialDays: 7,
+  /** Starting campaign: a trial taken on or before this moment runs `campaignTrialDays` instead of `trialDays`. The store
+   * records when each trial was taken, so earlier and later trials keep their own length. Set 0 to end the campaign. */
+  campaignUntil: Date.parse('2027-01-31T23:59:59+05:30'),
+  campaignTrialDays: 30,
+  /** Android only: promo codes (30 days of Ad-free) are checked by the Supabase function `promo-redeem` (supabase/functions).
+   * iOS has none: App Store guideline 3.1.1 does not allow an app's own codes to unlock content. */
+  codesOn: Platform.OS === 'android',
+  redeemUrl: 'https://sdomtcctsxtynglmxriu.supabase.co/functions/v1/promo-redeem',
+  redeemKey: 'sb_publishable_ehjKPBQNhkFnBVRCawIjAA_vLyVADVI', // the same public key as the parent-email form
   /** Kidoz, the kids-certified ad network: the only network on iOS (Apple Kids Category), and tried before AdMob on
    * Android (both are on Google Play's Families self-certified ads SDK list). Publisher 15962 is GroundLearn's
    * account at accounts.kidoz.net; the token is the SDK token from that account's page, and ships in the app
@@ -39,3 +48,5 @@ export const CONFIG = {
    * only when a child chooses one, no banner. */
   kidoz: Platform.OS === 'ios' || Platform.OS === 'android' ? { publisherId: '15962', securityToken: 'ELBXRBIS0XTApV7MVI9RQsHl1dnsqwHV' } : null,
 };
+/** Length of a free trial taken at this moment, in days. */
+export const trialDaysAt = (ms: number) => (ms <= CONFIG.campaignUntil ? CONFIG.campaignTrialDays : CONFIG.trialDays);

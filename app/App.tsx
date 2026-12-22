@@ -1,7 +1,7 @@
 // Curio Island: a thin native shell around the game, which runs in a full-screen WebView.
 // The shell keeps saves, shows ads, sells the Ad-free upgrade and handles the back button.
 import { useCallback, useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
-import { BackHandler, Linking, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Linking, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { StatusBar } from 'expo-status-bar';
@@ -30,7 +30,7 @@ let bannerMod: BannerMod | null | undefined;
 const bannerView = () => (bannerMod === undefined ? (bannerMod = load('Banner module', () => require('./src/Banner') as BannerMod)) : bannerMod);
 const billing = () => (buyMod === undefined ? (buyMod = load('Purchases module', () => require('./src/purchases') as PurchasesMod)) : buyMod);
 import { onCrash, reportError, LAST_ERROR_KEY } from './src/crash';
-import { CONFIG } from './src/config';
+import { CONFIG, trialDaysAt } from './src/config';
 import { Component, type ReactNode } from 'react';
 
 // The library's class typing collapses to `never` under current TypeScript; describe what we use.
@@ -45,7 +45,7 @@ const OPEN_OK = /^(https:\/\/(www\.)?groundlearn\.com\/|mailto:support@groundlea
 
 type FromGame =
   | { t: 'ready' } | { t: 'save'; data: Record<string, string> } | { t: 'interstitial' } | { t: 'banner'; mode: 'off' | 'space' | 'ad' } | { t: 'rewarded'; id: number }
-  | { t: 'buyAdFree' } | { t: 'startTrial' } | { t: 'restore' } | { t: 'openUrl'; url: string } | { t: 'review' } | { t: 'exit' }
+  | { t: 'buyAdFree' } | { t: 'startTrial' } | { t: 'restore' } | { t: 'redeem'; code: string } | { t: 'openUrl'; url: string } | { t: 'review' } | { t: 'exit' }
   | { t: 'share'; text: string; png?: string };
 
 /** Open Android's share sheet with a message, or with a picture (the certificate). The game only sends this from behind the parent gate. */
@@ -91,9 +91,10 @@ function App() {
   // rebuilt from this, not from the save read at launch, which would undo every level finished since the app opened.
   const latestSave = useRef('{}');
   const [gen, setGen] = useState(0);
-  const bootScript = (save: string) => `window.__CURIO_SAVE = ${save}; window.__CURIO_PLATFORM = '${Platform.OS}'; window.__CURIO_ADS = ${!!ads()?.available}; window.__CURIO_LOCKS = ${CONFIG.locked}; window.__CURIO_VERSION = ${JSON.stringify(Constants.expoConfig?.version || '')}; true;`;
+  const bootScript = (save: string) => `window.__CURIO_SAVE = ${save}; window.__CURIO_PLATFORM = '${Platform.OS}'; window.__CURIO_ADS = ${!!ads()?.available}; window.__CURIO_LOCKS = ${CONFIG.locked}; window.__CURIO_CODES = ${CONFIG.codesOn}; window.__CURIO_TRIAL_DAYS = ${trialDaysAt(Date.now())}; window.__CURIO_VERSION = ${JSON.stringify(Constants.expoConfig?.version || '')}; true;`;
   const restartGame = useCallback(() => { setBoot(bootScript(latestSave.current)); setGen(g => g + 1); }, []);
   const adFree = useRef(false);
+  const adFreeUntil = useRef(0); // a promo code's end (ms); 0 = Ad-free is for good, or off
   const [banner, setBanner] = useState<'off' | 'space' | 'ad'>('off');
   const [adCover, setAdCover] = useState(false); // one ad at a time: no banner while an interstitial is up
   const price = useRef<string | undefined>(undefined);
@@ -107,7 +108,10 @@ function App() {
   useEffect(() => {
     (async () => {
       const [save, af] = await Promise.all([AsyncStorage.getItem(SAVE_KEY), AsyncStorage.getItem(ADFREE_KEY)]);
-      adFree.current = af === '1';
+      // Saved as '1' (for good), 't:<ms>' (a promo code, until then) or '0'. A promo that ended while offline does not count.
+      const until = af?.startsWith('t:') ? Number(af.slice(2)) : 0;
+      adFree.current = af === '1' || (until > Date.now());
+      adFreeUntil.current = adFree.current && af !== '1' ? until : 0;
       // The game also learns the platform (iOS has a lighter ad profile), whether this build can show ads at all,
       // and whether it is the free version with the whole-island unlock (iOS).
       latestSave.current = save || '{}';
@@ -120,11 +124,18 @@ function App() {
     return () => clearTimeout(t);
   }, []);
 
-  const setAdFree = useCallback((v: boolean, p?: string, was?: string) => {
-    adFree.current = v; if (p) { price.current = p; wasPrice.current = was; } if (v) setBanner('off');
-    AsyncStorage.setItem(ADFREE_KEY, v ? '1' : '0').catch(() => {});
-    toGame({ t: 'adFree', value: v, price: price.current, was: wasPrice.current });
+  /** `until` is set when Ad-free comes from a promo code that ends then; leave it out for a purchase (for good). */
+  const setAdFree = useCallback((v: boolean, p?: string, was?: string, until = 0) => {
+    adFree.current = v; adFreeUntil.current = v ? until : 0; if (p) { price.current = p; wasPrice.current = was; } if (v) setBanner('off');
+    AsyncStorage.setItem(ADFREE_KEY, !v ? '0' : until ? `t:${until}` : '1').catch(() => {});
+    toGame({ t: 'adFree', value: v, price: price.current, was: wasPrice.current, until: v && until ? until : undefined });
   }, [toGame]);
+
+  // A promo code that ends while the app is open: switch Ad-free off the next time the app comes back to the front.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', st => { if (st === 'active' && adFreeUntil.current && Date.now() >= adFreeUntil.current) setAdFree(false); });
+    return () => sub.remove();
+  }, [setAdFree]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { toGame({ t: 'back' }); return true; });
@@ -135,16 +146,23 @@ function App() {
     let m: FromGame; try { m = JSON.parse(e.nativeEvent.data); } catch { return; }
     switch (m.t) {
       case 'ready':
-        toGame({ t: 'adFree', value: adFree.current, price: price.current, was: wasPrice.current });
+        toGame({ t: 'adFree', value: adFree.current, price: price.current, was: wasPrice.current, until: adFreeUntil.current || undefined });
         try { billing()?.initPurchases(setAdFree, end => toGame({ t: 'trial', end })).catch(e => reportError(e, 'Purchases')); } catch (e) { reportError(e, 'Purchases'); }
         break;
       case 'save': latestSave.current = JSON.stringify(m.data); AsyncStorage.setItem(SAVE_KEY, latestSave.current).catch(() => {}); break;
       case 'interstitial': if (!adFree.current) { setAdCover(true); if (!ads()?.showInterstitial(() => setAdCover(false))) setAdCover(false); } break;
       case 'banner': setBanner(adFree.current ? 'off' : m.mode); break;
       case 'rewarded': { const a = ads(); setAdCover(true); const ok = adFree.current || !a ? false : await a.showRewarded(); setAdCover(false); toGame({ t: 'rewarded', id: m.id, ok, why: ok || !a ? undefined : a.lastError() }); break; }
-      case 'buyAdFree': { const b = billing(); const r = b ? await b.buyAdFree() : { ok: false, message: 'Purchases are not available right now.' }; if (r.ok) setAdFree(true); toGame({ t: 'purchase', ok: r.ok, message: r.message }); break; }
+      case 'buyAdFree': { const b = billing(); const r = b ? await b.buyAdFree() : { ok: false, message: 'Purchases are not available right now.' }; if (r.ok) setAdFree(true, undefined, undefined, r.until); toGame({ t: 'purchase', ok: r.ok, message: r.message }); break; }
       case 'startTrial': { const b = billing(); const r = b ? await b.startTrial() : { ok: false, end: 0, message: 'Purchases are not available right now.' }; if (r.end) toGame({ t: 'trial', end: r.end }); if (!r.ok) toGame({ t: 'purchase', ok: false, message: r.message }); break; }
-      case 'restore': { const b = billing(); const ok = b ? await b.restoreAdFree() : false; if (ok) setAdFree(true); toGame({ t: 'purchase', ok, message: ok ? undefined : `No earlier purchase was found on this ${Platform.OS === 'ios' ? 'Apple Account' : 'Google account'}.` }); break; }
+      case 'restore': { const b = billing(); const back = b ? await b.restoreAdFree() : { ok: false, until: 0 }; const ok = back.ok; if (ok) setAdFree(true, undefined, undefined, back.until); toGame({ t: 'purchase', ok, message: ok ? undefined : `No earlier purchase was found on this ${Platform.OS === 'ios' ? 'Apple Account' : 'Google account'}.` }); break; }
+      case 'redeem': {
+        const b = billing(); const code = typeof m.code === 'string' ? m.code.trim().toUpperCase() : '';
+        const r = b && /^[A-Z0-9-]{4,24}$/.test(code) ? await b.redeemCode(code) : { ok: false as const, reason: code ? 'error' as const : 'invalid' as const };
+        if (r.ok) setAdFree(true, undefined, undefined, r.until);
+        toGame({ t: 'redeem', ok: r.ok, reason: r.ok ? undefined : r.reason, until: r.ok ? r.until : undefined });
+        break;
+      }
       case 'openUrl': if (OPEN_OK.test(m.url)) Linking.openURL(m.url).catch(() => {}); break;
       case 'share': if (typeof m.text === 'string' && m.text.length < 600 && (!m.png || m.png.length < 3_000_000)) void shareOut(m.text, m.png); break;
       // Android's back button on the first screen. iOS has no back button, and Apple does

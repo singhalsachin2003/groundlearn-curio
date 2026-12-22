@@ -40,6 +40,12 @@
         "ascAppId": "6838385970",
         "appleTeamId": "V2456DGK34"
       }
+    },
+    "closed": {
+      "android": {
+        "track": "alpha",
+        "releaseStatus": "draft"
+      }
     }
   }
 }

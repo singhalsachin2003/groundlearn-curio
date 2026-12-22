@@ -57,6 +57,8 @@ export interface Shell {
   music?: boolean;
   adsForHearts: boolean;
   adFree: boolean;
+  /** When Ad-free comes from a promo code, the moment it ends (ms since 1970); 0 or missing = owned for good. */
+  adFreeUntil?: number;
   /** Offline play used today by a free player (offline.ts): the day, and seconds used. */
   offDay?: string;
   offSec?: number;
