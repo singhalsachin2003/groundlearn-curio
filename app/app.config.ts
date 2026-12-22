@@ -4,10 +4,15 @@ import { withInfoPlist, type ConfigPlugin } from 'expo/config-plugins';
 // Curio Island's AdMob app (singhalsachin2003@gmail.com).
 const ADMOB_APP_ID = 'ca-app-pub-4560268294594538~5396479019';
 
-/** Removes the Google Mobile Ads keys from the iOS Info.plist (AdMob is Android-only).
+/** Kidoz's SKAdNetwork id (kid-safe ads on iOS, app/modules/kidoz-ads): the only ad network id the iOS app lists. */
+const KIDOZ_SKADNETWORK = 'v79kvwwj4g.skadnetwork';
+
+/** Removes the Google Mobile Ads keys from the iOS Info.plist (AdMob is Android-only) and leaves
+ * Kidoz's SKAdNetwork id as the only one (the AdMob plugin adds Google's long list).
  * Registered on the config itself, before the `plugins` list, so its mod runs after theirs. */
 const withoutIosAdMob: ConfigPlugin = c => withInfoPlist(c, mod => {
-  for (const k of ['GADApplicationIdentifier', 'GADDelayAppMeasurementInit', 'SKAdNetworkItems', 'NSUserTrackingUsageDescription']) delete mod.modResults[k];
+  for (const k of ['GADApplicationIdentifier', 'GADDelayAppMeasurementInit', 'NSUserTrackingUsageDescription']) delete mod.modResults[k];
+  mod.modResults.SKAdNetworkItems = [{ SKAdNetworkIdentifier: KIDOZ_SKADNETWORK }];
   return mod;
 });
 
@@ -15,7 +20,7 @@ const config: ExpoConfig = {
   name: 'Curio Island',
   slug: 'curio-island',
   owner: 'singhalsachin2003s-team',
-  version: '0.2.0',
+  version: '0.2.2',
   orientation: 'default',
   icon: './assets/icon.png',
   userInterfaceStyle: 'dark',
@@ -27,6 +32,8 @@ const config: ExpoConfig = {
     // which iPad multitasking requires. Needs 13" iPad screenshots in App Store Connect.
     supportsTablet: true,
     config: { usesNonExemptEncryption: false },
+    // The game is fully in English and Hindi; declaring both makes the App Store list Hindi too.
+    infoPlist: { CFBundleLocalizations: ['en', 'hi'] },
     privacyManifests: {
       NSPrivacyTracking: false,
       NSPrivacyAccessedAPITypes: [
@@ -50,6 +57,8 @@ const config: ExpoConfig = {
     blockedPermissions: ['com.google.android.gms.permission.AD_ID', 'android.permission.ACCESS_ADSERVICES_AD_ID', 'android.permission.ACCESS_ADSERVICES_ATTRIBUTION', 'android.permission.ACCESS_ADSERVICES_TOPICS'],
     predictiveBackGestureEnabled: false,
   },
+  // en.lproj and hi.lproj on iOS (the App Store reads its language list from these); the app name stays the same.
+  locales: { en: './locales/en.json', hi: './locales/hi.json' },
   plugins: [
     // AdMob is Android-only. The iOS app is in Apple's Kids Category, where only
     // kids-certified ad networks are allowed, so the SDK is not linked on iOS

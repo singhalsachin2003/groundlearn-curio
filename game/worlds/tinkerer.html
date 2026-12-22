@@ -326,23 +326,27 @@ stage.appendChild(renderer.domElement);
 window.__curioDispose = () => { try { renderer.forceContextLoss(); renderer.dispose(); } catch (e) {} };
 const CURIO = window.curio || null;
 /* Curio app: the free version asks the island before a level starts or a discovery is kept (see app.ts levelOpen / findOpen). */
-function lvGate(lab, i) { var c = window.curio; return c && c.levelOpen ? c.levelOpen(lab, i) : i; }
+/* Curio app: free-version level lock. The first level a lab opens on is moved to the last free level; after that a locked
+   level returns -1 and the caller stays on the level it is on (the lock sheet explains), instead of reloading it. */
+var LV_BOOT = {};
+function goHome() { var c = window.curio; if (c && c.home) c.home(); }
+function lvGate(lab, i) { var c = window.curio, r = c && c.levelOpen ? c.levelOpen(lab, i) : i, booted = LV_BOOT[lab]; LV_BOOT[lab] = 1; return r !== i && booted ? -1 : r; }
 function findGate(lab, have) { var c = window.curio; return !(c && c.findOpen) || c.findOpen(lab, have); }
-// Tries: labs with no questions still have a goal. Each level gives a few free tries; each extra miss costs a heart.
+// Tries: labs with no questions still have a goal. Curio app: every miss costs a heart, like a wrong answer (no free tries). In the move-budget labs, moves past the free budget are
+// wrong attempts too: one heart every few extra moves (every 3, or every 2 in Graphs, where each step is one tap).
 const TRIES = {};
 // Curio app: "Show me" plays a level's solution. While it runs, moves cost nothing.
 let SHOWING = false;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, max = 12000) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < max) await wait(80); };
 function resetTries(lab) { Object.keys(TRIES).forEach(k => { if (k.indexOf(lab + ':') === 0) delete TRIES[k]; }); }
-function miss(lab, lvl, free) {
-  if (!CURIO || SHOWING) return; const k = lab + ':' + lvl, n = TRIES[k] = (TRIES[k] || 0) + 1;
-  if (n <= free) { if (n === free) toast('That was your last free try. The next miss costs a heart.'); return; }
+function miss(lab) {
+  if (!CURIO || SHOWING) return;
   if (CURIO.canAnswer()) CURIO.answer(false, lab);
 }
 function budget(lab, lvl, free, every) {
   if (!CURIO || SHOWING) return; const k = lab + ':b' + lvl, n = TRIES[k] = (TRIES[k] || 0) + 1;
-  if (n === free) toast('Try to finish soon. Too many moves will cost a heart.');
+  if (n === free) toast('Your free moves are used up. Extra moves now cost hearts.');
   if (n > free && (n - free) % every === 0 && CURIO.canAnswer()) CURIO.answer(false, lab);
 }
 window.__tries = { miss, budget }; // test hook
@@ -587,7 +591,7 @@ games.atom = (function () {
     if (sameCounts(c, tgt.need)) return win();
     const known = MOLS.find(m => sameCounts(c, m.need));
     toast(known ? `That is ${known.name}, ${known.f}. A real molecule! This puzzle wants ${tgt.f}.` : `All hands are full, but that is not ${tgt.f}. Try Undo.`);
-    sfx.ping(); miss('atom', li, 3);
+    sfx.ping(); miss('atom');
   }
   function win() {
     won = true; P.atomDone[li] = true; persist(); sfx.tada();
@@ -596,10 +600,10 @@ games.atom = (function () {
     const A = ATOM[li], m = MOLS[li], last = li >= ATOM.length - 1;
     setTimeout(() => P.tab === 'atom' && winCard({
       lab: 'atom', eyebrow: `Molecule ${li + 1} built`, title: `${m.f} is ${m.name}!`, sub: 'Every hand is holding another hand.', q: A.q, fact: A.fact,
-      primary: last ? { label: 'Done' } : { label: 'Next molecule', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here', fn: () => {} }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next molecule', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here', fn: () => {} }
     }), reduce ? 0 : 700);
   }
-  function setLevel(i) { i = lvGate('atom', i);
+  function setLevel(i) { i = lvGate('atom', i); if (i < 0) return;
     li = clamp(i, 0, ATOM.length - 1); P.atomLevel = li; persist(); resetTries('atom'); clearAll(); renderMission(); status();
   }
   function update(dt, now) {
@@ -728,7 +732,7 @@ games.kitchen = (function () {
     paint();
   }
   function renderGuess() {
-    const el = $('kGuess'); el.innerHTML = '<span class="lbl">Guess first, if you like:</span>' + GUESS.map(([id, t]) => `<button class="btn${guess === id ? ' on' : ''}" data-g="${id}">${t}</button>`).join('');
+    const el = $('kGuess'); el.innerHTML = '<span class="lbl">Guess first (a wrong guess costs a heart):</span>' + GUESS.map(([id, t]) => `<button class="btn${guess === id ? ' on' : ''}" data-g="${id}">${t}</button>`).join('');
     el.querySelectorAll('button').forEach(b => b.onclick = () => { guess = guess === b.dataset.g ? null : b.dataset.g; sfx.click(); renderGuess(); });
   }
   function renderUI() {
@@ -907,10 +911,10 @@ games.mirror = (function () {
     setTimeout(() => P.tab === 'mirror' && winCard({
       lab: 'mirror', eyebrow: `Level ${li + 1} complete`, title: `<span class="stars" style="font-size:40px">${starHTML(st)}</span>`, sub: `${placed.size} mirror${placed.size === 1 ? '' : 's'} used · the fewest possible is ${L.par}`,
       body: '<p>Light bounces off a mirror at the same angle it arrived. A mirror tilted at 45° turns the beam by exactly 90°.</p>', q: L.q,
-      primary: last ? { label: 'Done' } : { label: 'Next level', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here', fn: () => {} }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next level', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here', fn: () => {} }
     }), reduce ? 0 : 700);
   }
-  function setLevel(i) { i = lvGate('mirror', i);
+  function setLevel(i) { i = lvGate('mirror', i); if (i < 0) return;
     li = clamp(i, 0, MIR.length - 1); L = MIR[li]; P.mirrorLevel = li; persist(); resetTries('mirror'); placed = new Map(); won = false; buildBoard(); retrace(); renderMission();
   }
   function cell(x, y) {
@@ -921,7 +925,7 @@ games.mirror = (function () {
     const cur = placed.get(k);
     if (!cur) { if (placed.size >= L.max) { toast('No mirrors left. Tap a mirror to take it back.'); sfx.no(); return; } placed.set(k, '/'); }
     else if (cur === '/') placed.set(k, '\\'); else placed.delete(k);
-    if (!won) budget('mirror', li, 14, 6);
+    if (!won) budget('mirror', li, 14, 3);
     sfx.click(); retrace();
   }
   function tap(ray) {
@@ -1052,10 +1056,10 @@ games.coord = (function () {
     const last = li >= PICS.length - 1;
     setTimeout(() => P.tab === 'coord' && winCard({
       lab: 'coord', eyebrow: `Picture ${li + 1} complete`, title: `You drew ${pic.name}!`, sub: `${pts.length} dots plotted.`, q: pic.q, fact: pic.fact,
-      primary: last ? { label: 'Done' } : { label: 'Next picture', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here', fn: () => {} }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next picture', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here', fn: () => {} }
     }), reduce ? 0 : 900);
   }
-  function setLevel(i) { i = lvGate('coord', i);
+  function setLevel(i) { i = lvGate('coord', i); if (i < 0) return;
     li = clamp(i, 0, PICS.length - 1); pic = PICS[li]; pts = flatPts(pic); P.coordLevel = li; persist(); n = 0; sel = null; won = false; ring.visible = false; ghost.visible = false; build(); renderMission();
   }
   function tap(ray) {
@@ -1163,7 +1167,7 @@ games.pea = (function () {
     const ok = L.test(r, p1, p2);
     setTimeout(() => {
       busy = false; renderUI();
-      if (ok) win(); else { miss('pea', li, 3); toast(r.white === 0 ? 'All four babies are purple. Is that what the puzzle wants?' : r.purple === 0 ? 'All four babies are white. Is that what the puzzle wants?' : `${r.purple} purple and ${r.white} white. Not quite. Try other parents.`); sfx.ping(); }
+      if (ok) win(); else { miss('pea'); toast(r.white === 0 ? 'All four babies are purple. Is that what the puzzle wants?' : r.purple === 0 ? 'All four babies are white. Is that what the puzzle wants?' : `${r.purple} purple and ${r.white} white. Not quite. Try other parents.`); sfx.ping(); }
     }, reduce ? 0 : 1300);
   }
   function win() {
@@ -1172,10 +1176,10 @@ games.pea = (function () {
     const last = li >= PEA.length - 1;
     setTimeout(() => P.tab === 'pea' && winCard({
       lab: 'pea', eyebrow: `Cross ${li + 1} solved`, title: `${p1} × ${p2}`, sub: `${crossed.purple} purple and ${crossed.white} white babies.`, q: L.q, fact: L.fact,
-      primary: last ? { label: 'Done' } : { label: 'Next cross', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here', fn: () => {} }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next cross', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here', fn: () => {} }
     }), reduce ? 0 : 700);
   }
-  function setLevel(i) { i = lvGate('pea', i); li = clamp(i, 0, PEA.length - 1); L = PEA[li]; P.peaLevel = li; persist(); resetTries('pea'); p1 = p2 = null; crossed = null; won = false; busy = false; draw(); renderUI(); renderMission(); }
+  function setLevel(i) { i = lvGate('pea', i); if (i < 0) return; li = clamp(i, 0, PEA.length - 1); L = PEA[li]; P.peaLevel = li; persist(); resetTries('pea'); p1 = p2 = null; crossed = null; won = false; busy = false; draw(); renderUI(); renderMission(); }
   function update() {}
   function fit(w, h, top, bottom) {
     Object.assign(view, { w, h, top, bottom });
@@ -1271,10 +1275,10 @@ games.chain = (function () {
     const last = li >= CHAINS.length - 1;
     setTimeout(() => P.tab === 'chain' && winCard({
       lab: 'chain', eyebrow: `Chain ${li + 1} built`, title: `A food chain for ${L.place}`, sub: '☀️ → ' + L.items.map(i => i[0] + ' ' + i[1]).join(' → '), q: L.q, fact: L.fact,
-      primary: last ? { label: 'Done' } : { label: 'Next chain', fn: () => setLevel(li + 1) }, secondary: last ? null : { label: 'Stay here', fn: () => {} }
+      primary: last ? { label: '🏝️ Back to the island', fn: goHome } : { label: 'Next chain', fn: () => setLevel(li + 1) }, secondary: { label: 'Stay here', fn: () => {} }
     }), reduce ? 0 : 600);
   }
-  function setLevel(i) { i = lvGate('chain', i); li = clamp(i, 0, CHAINS.length - 1); L = CHAINS[li]; P.chainLevel = li; persist(); build(); renderMission(); fit(view.w, view.h, view.top, view.bottom); }
+  function setLevel(i) { i = lvGate('chain', i); if (i < 0) return; li = clamp(i, 0, CHAINS.length - 1); L = CHAINS[li]; P.chainLevel = li; persist(); build(); renderMission(); fit(view.w, view.h, view.top, view.bottom); }
   function update() {}
   function fit(w, h, top, bottom) {
     Object.assign(view, { w, h, top, bottom });
@@ -1303,7 +1307,9 @@ function renderMission() {
   syncShow();
 }
 // Curio app: Show me sits beside the hint once the hint is open; the shell shows a reward ad before it runs.
-function syncShow() { const g = games[P.tab]; $('mShow').hidden = SHOWING || !g || !g.show || $('mHint').hidden || !$('mHint').textContent; $('mShow').textContent = window.curioTR ? '▶ करके दिखाओ (विज्ञापन)' : '▶ Show me (ad)'; }
+function syncShow() { const g = games[P.tab]; $('mShow').hidden = SHOWING || !g || !g.show || $('mHint').hidden || !$('mHint').textContent; $('mShow').textContent = window.curioTR ? (FREE_SHOW() ? '▶ करके दिखाओ' : '▶ करके दिखाओ (विज्ञापन)') : (FREE_SHOW() ? '▶ Show me' : '▶ Show me (ad)'); }
+/* curio: no "(ad)" on Show me for families with Ad-free (or a build without ads) */
+function FREE_SHOW() { try { return !!(CURIO && CURIO.showMeFree && CURIO.showMeFree()); } catch (e) { return false; } }
 $('mShow').onclick = () => { const g = games[P.tab]; if (!g || !g.show || SHOWING) return; const go = () => { SHOWING = true; syncShow(); Promise.resolve().then(() => g.show()).catch(() => {}).then(() => { SHOWING = false; syncShow(); }); }; if (CURIO && CURIO.showMe) CURIO.showMe(go); else go(); };
 // Curio: opening a hint goes through the shell (free hints, then an optional ad).
 $('mHintBtn').onclick = () => { const h = $('mHint'); const flip = () => { h.hidden = !h.hidden; $('mHintBtn').textContent = h.hidden ? 'Show hint' : 'Hide hint'; syncShow(); }; if (h.hidden && CURIO && CURIO.hint) CURIO.hint(flip); else flip(); };

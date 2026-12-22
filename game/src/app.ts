@@ -4,8 +4,9 @@ import { t, setLang, getLang, type Key } from './i18n';
 import { applyUiScale, uiScale } from './scale';
 import { LABS, COMING, NEW_LABS, WORLD_SAVE_KEY, LEVEL_FIELDS, FOUND_FIELDS, labProgress, type Band, type Lab, type WorldId } from './labs';
 import { S, RULES, active, addProfile, removeProfile, resetProgress, saveShell, readSlot, loadWorldSave, storeWorldSave, regen, msToNextHeart, loseHeart, gainHeart, buyHeart, adHeartsLeft, countAdHeart, addCoins, snapshot, onSave, type Profile } from './state';
-import { send, onNative, inApp, isIOS, adsOn, locksOn, codesOn, trialDays } from './native';
-import { mountWorld, unmountWorld, worldDialogOpen, worldEscape, setWorldLang } from './worlds';
+import { send, onNative, inApp, isIOS, isWeb, realAds, adsOn, locksOn, codesOn, trialDays } from './native';
+import { startOfflineGuard, refreshOfflineGuard } from './offline';
+import { mountWorld, unmountWorld, worldDialogOpen, worldEscape, setWorldLang, loadWorld, preloadWorlds } from './worlds';
 import { mascot, chestSvg, setOutfit, MASCOT, WEAR, type Mood } from './mascot';
 import { createIsland, ZONE_OF, GROWTH, type Island, type ZoneId, type ZoneState } from './island';
 import { EXAMPLES } from './examples';
@@ -42,6 +43,7 @@ const unlocked = () => !locksOn || S.adFree || Date.now() < (S.trialEnd || 0);
 const openToday = (lab: string) => { const p = active(); return !!p && dailyFor(p)?.lab === lab; };
 const labOpen = (lab: string) => unlocked() || openToday(lab);
 let trialAsked = false;
+let lastLabId = '';
 let lastOut = 0, lastAd = 0, adsShown = 0, levelThisVisit = false, bannerMode = 'off', bannerTimer = 0;
 /** Shown until the store reports the real price (Ad-free on Android, the whole-island unlock on iOS; both ₹149). */
 let price = '₹149';
@@ -61,7 +63,7 @@ const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-re
 /* =================================================================== boot */
 export function start(el: HTMLElement) {
   applyUiScale(); window.addEventListener('resize', applyUiScale);
-  root = el; setLang(S.lang);
+  root = el; if (isWeb) webLanguage(); setLang(S.lang);
   root.innerHTML = `
     <div id="islandHost" class="island-host" hidden></div>
     <main id="screen" class="screen"></main>
@@ -79,6 +81,8 @@ export function start(el: HTMLElement) {
     <div id="toasts" class="toasts" aria-live="polite"></div>
     <div id="sheet" class="sheet-wrap" hidden><div class="sheet" role="dialog" aria-modal="true"></div></div>`;
   $('#wBack').onclick = () => leaveWorld();
+  // On the web each lab world is its own file: fetch them quietly once the island is up.
+  setTimeout(preloadWorlds, 2500);
   $('#wHelp').onclick = () => { if (current) example(current.lab); };
   $('#wCoins').onclick = () => coinsInfo();
   $('#wHearts').onclick = () => heartsInfo();
@@ -95,7 +99,8 @@ export function start(el: HTMLElement) {
   });
 
   onNative(m => {
-    if (m.t === 'adFree') { S.adFree = m.value; S.adFreeUntil = m.value && m.until ? m.until : 0; syncBanner(!$('#islandHost').hidden); if (m.price) { price = m.price; wasPrice = m.was || ''; } saveShell(); refreshPills(); if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') parentCorner(); }
+    if (m.t === 'rewarded' && !m.ok && m.why) lastAdWhy = m.why.slice(0, 200);
+    if (m.t === 'adFree') { S.adFree = m.value; S.adFreeUntil = m.value && m.until ? m.until : 0; refreshOfflineGuard(); syncBanner(!$('#islandHost').hidden); if (m.price) { price = m.price; wasPrice = m.was || ''; } saveShell(); refreshPills(); if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') parentCorner(); }
     if (m.t === 'purchase' && !m.ok && m.message) toast(m.message);
     // A purchase or trial that did not go through: redraw Parent Corner so its buttons work again.
     if (m.t === 'purchase' && !m.ok) { trialAsked = false; if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') parentCorner(); }
@@ -117,6 +122,7 @@ export function start(el: HTMLElement) {
   });
 
   (window as unknown as Record<string, unknown>).curioSetVoice = (v: boolean) => { if ((S.voice !== false) !== v) { S.voice = v; saveShell(); } };
+  (window as unknown as Record<string, unknown>).curioVoiceOn = () => S.voice !== false; // Colour Studio reads aloud for Explorers
   (window as unknown as Record<string, unknown>).curioWorld = {
     canAnswer(): boolean {
       const p = active(); if (!p) return true; regen(p);
@@ -134,6 +140,9 @@ export function start(el: HTMLElement) {
       if (c.ads >= RULES.adHintsPerDay) { open(); return; }
       hintAsk(p, open);
     },
+    /** Whether "Show me" is free right now (Ad-free bought, or a build with no ads), so a world labels its button
+     * "Show me" instead of "Show me (ad)". A family who paid to remove ads never sees the word "ad". */
+    showMeFree(): boolean { return !active() || S.adFree || !adsOn; },
     /** "Show me" plays the level's solution. It always costs a reward ad (never a free hint), except for families who bought Ad-free. */
     showMe(open: () => void) {
       const p = active();
@@ -143,6 +152,8 @@ export function start(el: HTMLElement) {
       if (hintCounts(p).ads >= RULES.adHintsPerDay) { toast(t('showCap'), 'bad'); return; }
       hintAsk(p, open, true);
     },
+    /** A world's "Back to the island" button, offered once every level of a lab is done. */
+    home() { if (current) setTimeout(leaveWorld, 0); },
     /** A world asks before starting a level (0-based). Returns the level to start: the one asked for, or, in the
      * free version, the last free level with a friendly lock sheet on top. */
     levelOpen(lab: string, i: number): number {
@@ -167,6 +178,10 @@ export function start(el: HTMLElement) {
   (window as unknown as Record<string, unknown>).__shell = { S, active, hub, storeWorldSave, mysterySheet, certPng }; // test hook
   setInterval(refreshPills, 1000);
   window.addEventListener('keydown', e => { if (e.key === 'Escape' && !frame) onBack(); });
+  window.addEventListener('keydown', islandKeys);
+  if (!inApp) browserBack();
+  // Free players get 10 minutes a day without internet (ads pay for the game); Ad-free players are never limited.
+  startOfflineGuard(() => realAds && adsOn && !S.adFree, msg => toast(msg));
   if (active()) hub(); else players();
   if (!S.seenRules) setTimeout(onboard, 400);
   send({ t: 'ready' });
@@ -195,9 +210,10 @@ function rewardDiff(world: WorldId, oldRaw: string | null, newRaw: string | null
       if (!was.has(item) && !p.disc.includes(key)) { p.disc.push(key); gained += RULES.coins.discovery; notes.push(t('newDiscovery')); moved.add(lab); }
     }
   }
-  if (gained > 0) { addCoins(p, gained); toast(`+${gained} ${t('plusCoins')} · ${notes[0]}`); played(p); if (notes.includes(t('levelDone'))) setTimeout(() => offerDouble(p, gained), 900); }
+  // One toast for everything this save earned (the Curio of the day included), so rewards don't stack over the level's card.
+  const daily = dailyProgress(p, moved);
+  if (gained > 0) { addCoins(p, gained); toast(`+${gained + (daily ? RULES.coins.daily : 0)} ${t('plusCoins')} · ${notes[0]}${daily ? ` · ${t('curioDay')} ✓` : ''}`); played(p); if (notes.includes(t('levelDone'))) setTimeout(() => offerDouble(p, gained), 2700); }
   if (notes.includes(t('levelDone'))) { confetti(reduceMotion, true); fx('win'); } else if (gained > 0) fx('coin'); // side bursts: keep the quiz in the middle clear
-  if (dailyProgress(p, moved)) setTimeout(() => toast(`+${RULES.coins.daily} ${t('plusCoins')} · ${t('curioDay')} ✓`), 700);
   refreshPills();
 }
 
@@ -396,7 +412,14 @@ function offerDouble(p: Profile, n: number) {
   clearChip(); if (n < RULES.doubleMin || !canDouble(p)) return;
   const b = document.createElement('button'); b.className = 'btn primary dbl-chip'; b.textContent = t('dblBtn').replace('{n}', String(n)); dblChip = b;
   b.onclick = () => doubleCoins(p, n, b, clearChip);
-  $('#app').appendChild(b); setTimeout(() => { if (dblChip === b && !b.disabled) clearChip(); }, 12000);
+  $('#app').appendChild(b); setTimeout(() => { if (dblChip === b && !b.disabled) clearChip(); }, 8000);
+  // It sits over the lab's mission card, so it goes as soon as the player taps on in the lab (Next level, the next move).
+  // Answering the level's bonus question doesn't count as moving on.
+  try {
+    const d = frame?.contentDocument;
+    const off = (e: Event) => { if ((e.target as Element | null)?.closest?.('.qopts, .qopt')) return; d?.removeEventListener('pointerdown', off, true); if (dblChip === b && !b.disabled) clearChip(); };
+    d?.addEventListener('pointerdown', off, true);
+  } catch { /* the world is closing */ }
 }
 
 function chestSheet() {
@@ -430,9 +453,12 @@ function hub() {
   setOutfit(p.wear);
   closeSheet();
   const dl = dailyFor(p), dt = dl ? dailyText(dl, getLang()) : null;
-  const daily = !dt ? `<div class="daily card"><span class="dic">🏆</span><div class="dtx"><small>${t('curioDay')}</small><p>${t('dailyAllDone')}</p></div></div>`
-    : `<div class="daily card ${dl!.done ? 'done' : ''}"><span class="dic">${dt.icon}</span><div class="dtx"><small>${t('curioDay')} · ${esc(dt.who)}</small><p>${dl!.done ? t('dailyDone') : esc(dt.ask)}</p></div>
-       ${dl!.done ? '<span class="tick">✓</span>' : `<button class="btn primary" data-lab="${dt.lab.id}">${dt.lab.icon} ${t('go')}</button>`}</div>`;
+  // The card shows only while today's ask is open. Once it is done (or every lab is finished) it leaves the hub:
+  // the reward toast already said "Curio of the day ✓", and a finished card only takes room.
+  // Explorers can't read the ask yet: they get the lab's own picture and short name, and the big Go.
+  const young = p.band === 'explorer';
+  const daily = dt && !dl!.done ? `<div class="daily card"><span class="dic">${young ? dt.lab.icon : dt.icon}</span><div class="dtx"><small>${t('curioDay')}${young ? '' : ` · ${esc(dt.who)}`}</small><p>${esc(young ? dt.lab.name[getLang()] : dt.ask)}</p></div>
+       <button class="btn primary" data-lab="${dt.lab.id}">${young ? '▶' : dt.lab.icon} ${t('go')}</button></div>` : '';
   $('#screen').innerHTML = `
     <div class="hub3d">
       <header class="topbar">
@@ -452,6 +478,7 @@ function hub() {
         ${daily}
         <button class="btn" id="hAll">🗺️ ${t('allWorkshops')}</button>
         <div class="hubrow"><button class="link hrules" id="hRules">ℹ️ ${t('rulesBtn')}</button>
+          ${canFullscreen() ? `<button class="pill hfull" id="hFull" aria-label="${t('fullScreen')}">⛶</button>` : ''}
           <button class="pill hmusic" id="hMusic" aria-pressed="${S.sound && S.music !== false}" aria-label="${t('musicLbl')}">${S.sound && S.music !== false ? '🎵' : '🔇'} ${t(S.sound && S.music !== false ? 'musicOn' : 'musicOff')}</button></div>
       </div>
     </div>`;
@@ -460,9 +487,12 @@ function hub() {
   $('#hCoins').onclick = () => coinsInfo();
   $('#hHearts').onclick = () => heartsInfo();
   $('#hJournal').onclick = () => journal();
-  $('#hParent').onclick = () => gate(parentCorner);
+  $('#hParent').onclick = () => gate(() => { parentCorner(); maybeAskReview(); });
   $('#hAll').onclick = () => allWorkshops();
   $('#hRules').onclick = () => rules();
+  const full = document.getElementById('hFull'); if (full) full.onclick = () => toggleFullscreen();
+  // Computers: icon-only buttons show their name on hover.
+  document.querySelectorAll<HTMLElement>('#screen button[aria-label]:not([title])').forEach(b => b.title = b.getAttribute('aria-label')!);
   $('#hMusic').onclick = () => {
     // Turning music on also turns sound back on, since music cannot play with all sound off.
     const on = !(S.sound && S.music !== false); S.music = on; if (on) S.sound = true; saveShell();
@@ -482,6 +512,55 @@ function hub() {
   if (fresh || p.grown === undefined) { p.grown = st; saveShell(); }
   requestAnimationFrame(fitIsland);
   refreshPills();
+  openLinkedLab(p);
+}
+
+/** Computers: on the island, ← → (or A D) walk between workshops, Enter or Space opens one,
+ * 1-5 open a workshop straight away, F toggles full screen on the web. */
+const KEY_ZONES: ZoneId[] = ['studio', 'kitchen', 'yard', 'garden', 'pond'];
+function islandKeys(e: KeyboardEvent) {
+  if (frame || !island || $('#islandHost').hidden || !$('#sheet').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tgt = e.target as HTMLElement | null;
+  if (tgt && /^(INPUT|TEXTAREA|SELECT)$/.test(tgt.tagName)) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'a' || k === 'd') {
+    e.preventDefault();
+    const id = island.focusStep(k === 'ArrowLeft' || k === 'a' ? -1 : 1);
+    toast(`${t(id)} · ${t('keyOpen')}`);
+  } else if ((k === 'Enter' || k === ' ') && tgt?.tagName !== 'BUTTON' && tgt?.tagName !== 'A') {
+    if (island.openFocused()) e.preventDefault();
+  } else if (/^[1-5]$/.test(k)) {
+    const id = KEY_ZONES[+k - 1]; island.focusZone(id); zoneSheet(id);
+  } else if (k === 'f' && canFullscreen()) toggleFullscreen();
+}
+/** Web: `?lang=hi` (from the lab pages) sets the language; on a first visit with no saves,
+ * a browser set to Hindi starts in Hindi. The players screen keeps its EN/हिं button. */
+function webLanguage() {
+  try {
+    const u = new URL(location.href), q = u.searchParams.get('lang');
+    if (q === 'hi' || q === 'en') {
+      S.lang = q; saveShell();
+      u.searchParams.delete('lang'); history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    } else if (!S.profiles.length && /^hi\b/i.test(navigator.language || '')) S.lang = 'hi';
+  } catch { /* keep the saved language */ }
+}
+function canFullscreen() { return isWeb && !!document.fullscreenEnabled; }
+function toggleFullscreen() {
+  try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => { /* refused */ }); } catch { /* not supported */ }
+}
+
+/** The web lab pages link to `…/play/curio-island/?lab=<id>`: open that lab once a player is on
+ * the island. If it is made for another age band, say so (a grown-up can add a player for it). */
+let linkedLab = (() => {
+  try { const u = new URL(location.href), id = u.searchParams.get('lab'); if (id) { u.searchParams.delete('lab'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } return id; } catch { return null; }
+})();
+function openLinkedLab(p: Profile) {
+  if (!linkedLab) return;
+  const lab = LABS.find(l => l.id === linkedLab); linkedLab = null;
+  if (!lab) return;
+  if (labsFor(p.band).includes(lab)) { setTimeout(() => enterWorld(lab), 400); return; }
+  const band = (['explorer', 'tinkerer', 'inventor'] as const).find(b => labsFor(b).includes(lab));
+  toast(t('labOtherBand').replace('{lab}', lab.name[getLang()]).replace('{band}', band ? t(band) : ''), 'bad');
 }
 
 const ZONE_SUBJECT: Record<ZoneId, Lab['subject']> = { studio: 'colour', kitchen: 'chem', yard: 'phy', garden: 'math', pond: 'bio' };
@@ -528,28 +607,57 @@ function fitIsland() {
 window.addEventListener('resize', () => requestAnimationFrame(fitIsland));
 
 /* =================================================================== worlds */
+let opening = false;
+/** Open a lab. Its world page may still be downloading on the web, so wait for it first. */
 function enterWorld(lab: Lab) {
-  const p = active(); if (!p) return;
+  if (!active() || opening || current) return;
+  opening = true;
+  loadWorld(lab.world).then(
+    () => { opening = false; openWorld(lab); },
+    () => { opening = false; toast(t('netErr'), 'bad'); },
+  );
+}
+
+function openWorld(lab: Lab) {
+  const p = active(); if (!p || current) return;
   const patch: Record<string, unknown> = lab.world !== 'colour'
     ? { tab: lab.id, sound: S.sound, voice: S.voice !== false }
     : { mode: p.band, lang: S.lang, sound: S.sound };
   loadWorldSave(p.id, lab.world, patch);
-  current = { lab, world: lab.world, pid: p.id }; missesThisVisit = 0;
+  current = { lab, world: lab.world, pid: p.id }; missesThisVisit = 0; lastLabId = lab.id;
   $('#wLab').textContent = `${lab.icon} ${nm(lab.name)}`;
   $('#wBackTxt').textContent = t('island');
   $('#world').hidden = false; $('#screen').hidden = true; showIsland(false);
   setWorldLang(S.lang);
   frame = mountWorld($('#worldHost'), lab.world);
   refreshPills();
-  if (!(p.ex || []).includes(lab.id) && EXAMPLES[lab.id]) { (p.ex = p.ex || []).push(lab.id); saveShell(); setTimeout(() => current && example(current.lab), 700); }
+  if (!(p.ex || []).includes(lab.id) && EXAMPLES[lab.id]) { (p.ex = p.ex || []).push(lab.id); saveShell(); setTimeout(() => current && example(current.lab, true), 700); }
 }
 
 /** A worked example for the lab, shown the first time a player opens it and from the "?" button. */
-function example(lab: Lab) {
+function example(lab: Lab, first = false) {
   const ex = (S.lang === 'hi' && EXAMPLES_HI[lab.id]) || EXAMPLES[lab.id]; if (!ex) return;
   sheet('example', `<div class="big-ic">${lab.icon}</div><h2>${t('example')}: ${esc(ex.title)}</h2>
     <ol class="exsteps">${ex.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>${ex.tip ? `<p class="muted">💡 ${esc(ex.tip)}</p>` : ''}
-    <div class="row-btns"><button class="btn primary" data-close>${t('gotIt')}</button></div>`);
+    <div class="row-btns"><button class="btn primary" data-close>${t('gotIt')}</button></div>
+    <p class="muted center"><button class="link" id="exBug">🐞 ${t('bugLink')}</button></p>`);
+  $('#exBug').onclick = () => gate(() => reportProblem(lab.id));
+  if (first) $('.sheet').querySelector<HTMLElement>('[data-close]')!.addEventListener('click', () => setTimeout(pointControls, 250));
+}
+
+/** First visit to a lab: after the worked example, make the lab's controls glow for a few seconds and say where they are,
+ * because on a phone they sit at the bottom of the screen, far from the task at the top. */
+function pointControls() {
+  const d = frame?.contentDocument; if (!d || !current) return;
+  const el = d.querySelector<HTMLElement>('.hud-bottom .dock:not([hidden]), .hud-bottom .mixbar, #ctrl, #tray');
+  if (!el || !el.getBoundingClientRect().height) return;
+  if (!d.getElementById('curio-point-css')) {
+    const st = d.createElement('style'); st.id = 'curio-point-css';
+    st.textContent = '.curio-point{animation:curio-point .9s ease-in-out 5;border-radius:18px}@keyframes curio-point{0%,100%{box-shadow:0 0 0 0 rgba(255,210,63,0)}50%{box-shadow:0 0 0 6px rgba(255,210,63,.95),0 0 26px 8px rgba(255,210,63,.6)}}@media (prefers-reduced-motion:reduce){.curio-point{animation:none;box-shadow:0 0 0 5px #ffd23f}}';
+    d.head.appendChild(st);
+  }
+  el.classList.add('curio-point'); setTimeout(() => el.classList.remove('curio-point'), 4800);
+  toast(`👇 ${t('controlsHere')}`);
 }
 
 function leaveWorld() {
@@ -565,8 +673,8 @@ function leaveWorld() {
 /** Ads only at natural breaks: leaving a lab (sooner after a finished level). None in the first minutes, spaced out, capped per session.
  * iOS is lighter: only after a finished level, further apart and fewer per session. */
 function maybeInterstitial(afterLevel = false) {
-  if (S.adFree || !inApp || !adsOn) return;
-  if (isIOS && !afterLevel) return;
+  if (S.adFree || !realAds || !adsOn) return;
+  if ((isIOS || isWeb) && !afterLevel) return; // web: only after a finished level, like iOS
   const now = Date.now();
   if (now - sessionStart < RULES.ads.quietStartSec * 1000) return;
   if (adsShown >= (isIOS ? RULES.adsIos.maxPerSession : RULES.ads.maxPerSession)) return;
@@ -580,7 +688,7 @@ function maybeInterstitial(afterLevel = false) {
 function syncBanner(hubShown: boolean) {
   clearTimeout(bannerTimer);
   const parentOpen = !$('#sheet').hidden && $('#sheet').dataset.kind === 'parent';
-  const want = (hubShown || parentOpen) && !S.adFree && inApp && adsOn && !isIOS;
+  const want = (hubShown || parentOpen) && !S.adFree && realAds && adsOn && !isIOS;
   const wait = RULES.ads.quietStartSec * 1000 - (Date.now() - sessionStart);
   const mode: 'off' | 'space' | 'ad' = !want ? 'off' : wait > 0 ? 'space' : 'ad';
   if (want && wait > 0) bannerTimer = window.setTimeout(() => syncBanner(!$('#islandHost').hidden), wait + 500);
@@ -589,11 +697,30 @@ function syncBanner(hubShown: boolean) {
 }
 
 function onBack() {
-  if (!$('#sheet').hidden) { closeSheet(); return; }
-  if (frame) { if (worldDialogOpen(frame)) worldEscape(frame); else leaveWorld(); return; }
-  if (active() && $('#screen').querySelector('.hub3d')) { players(); return; }
-  if ($('#screen').querySelector('.form') && S.profiles.length) { players(); return; }
-  send({ t: 'exit' });
+  if (!backStep()) send({ t: 'exit' });
+}
+
+/** One step back inside the game (close a panel, leave a lab, back to players). False when there is nowhere left to go. */
+function backStep(): boolean {
+  if (!$('#sheet').hidden) { closeSheet(); return true; }
+  if (frame) { if (worldDialogOpen(frame)) worldEscape(frame); else leaveWorld(); return true; }
+  if (active() && $('#screen').querySelector('.hub3d')) { players(); return true; }
+  if ($('#screen').querySelector('.form') && S.profiles.length) { players(); return true; }
+  return false;
+}
+
+/** In a browser, the Back button (or swipe) steps back inside the game like Android's Back
+ * button, instead of leaving the page mid-lab. A spare history entry is kept for it; browsers
+ * only honour one added after a tap, so it is re-armed on the next tap. */
+function browserBack() {
+  let armed = false;
+  const arm = () => { if (!armed) { armed = true; history.pushState({ curio: 1 }, ''); } };
+  window.addEventListener('pointerdown', arm, true);
+  window.addEventListener('popstate', () => {
+    if (!armed) return;
+    armed = false;
+    if (!backStep()) history.back();
+  });
 }
 
 /* =================================================================== coins and hearts */
@@ -603,7 +730,8 @@ function refreshPills() {
   const c = `<i class="coin" aria-hidden="true"></i>${p.coins}`;
   const h = `❤️ ${p.hearts}${p.hearts < RULES.maxHearts ? `<small>${mmss(msToNextHeart(p))}</small>` : ''}`;
   document.querySelectorAll('#hCoins,#wCoins').forEach(e => { const up = e.getAttribute('data-n') !== null && +e.getAttribute('data-n')! < p.coins; e.innerHTML = c; e.setAttribute('data-n', String(p.coins)); e.setAttribute('aria-label', `${t('coins')}: ${p.coins}`); if (up) { e.classList.remove('bump'); void (e as HTMLElement).offsetWidth; e.classList.add('bump'); } });
-  document.querySelectorAll('#hHearts,#wHearts').forEach(e => { e.innerHTML = h; e.setAttribute('aria-label', `${t('hearts')}: ${p.hearts}`); });
+  // Explorers (4 to 7) never lose hearts, so a hearts counter would only puzzle them.
+  document.querySelectorAll<HTMLElement>('#hHearts,#wHearts').forEach(e => { e.hidden = p.band === 'explorer'; e.innerHTML = h; e.setAttribute('aria-label', `${t('hearts')}: ${p.hearts}`); });
   const live = document.getElementById('ohTimer'); if (live) live.textContent = p.hearts > 0 ? '' : mmss(msToNextHeart(p));
   if (p.hearts > 0) lastOut = 0; // got a heart back: the next time they run out, show the sheet again
   if (p.hearts > 0 && $('#sheet').dataset.kind === 'out') closeSheet();
@@ -700,8 +828,8 @@ function journal() {
   const badges = `<div class="badges">${zs.map(z => bg[z.id] === 3 ? `<button class="bdg cert-btn" data-cert="${z.id}"><b>🥇</b><small>${esc(z.label)}</small><em>📜 ${t('certOpen')}</em></button>` : `<span class="bdg ${bg[z.id] ? '' : 'off'}"><b>${bg[z.id] ? BADGE_ICON[bg[z.id]] : '🏅'}</b><small>${esc(z.label)}</small></span>`).join('')}</div>`;
   const ownW = p.wearOwn || [], wearing = p.wear || {};
   const wardrobe = `<div class="wardrobe"><div class="ward-lion" id="jLion">${mascot('happy', '', wearing)}</div><div class="ward-items">${WEAR.map(w => ownW.includes(w.id)
-    ? `<button class="wear got" data-wear="${w.id}" aria-pressed="${wearing[w.slot] === w.id}"><span class="wi">${mascot('happy', '', { [w.slot]: w.id })}</span><small>${esc(nm(w))}</small></button>`
-    : `<button class="wear" data-wear="${w.id}"><span class="wi">${mascot('happy', '', { [w.slot]: w.id })}</span><small>${esc(nm(w))}</small><em>${w.streak ? `🔥 ${w.streak}` : `<i class="coin" aria-hidden="true"></i>${w.cost}`}</em></button>`).join('')}</div></div>`;
+    ? `<button class="wear got" data-wear="${w.id}" aria-pressed="${wearing[w.slot] === w.id}"><span class="wi ${w.slot}">${mascot('happy', '', { [w.slot]: w.id })}</span><small>${esc(nm(w))}</small></button>`
+    : `<button class="wear" data-wear="${w.id}"><span class="wi ${w.slot}">${mascot('happy', '', { [w.slot]: w.id })}</span><small>${esc(nm(w))}</small><em>${w.streak ? `🔥 ${w.streak}` : `<i class="coin" aria-hidden="true"></i>${w.cost}`}</em></button>`).join('')}</div></div>`;
   const own = stickersOf(p);
   const book = `<div class="stickers">${STICKERS.map(st => own.includes(st) ? `<span class="stk got">${st}</span>` : `<button class="stk" data-stk="${st}" aria-label="${t('stickerBuy')}"><b>${st}</b><small><i class="coin" aria-hidden="true"></i>${STICKER_COST}</small></button>`).join('')}</div>`;
   const streak = streakOf(p);
@@ -828,6 +956,48 @@ function adFreeSection() {
   return `<section><h3>${t('adFree')}</h3>${body}<button class="link" id="pcRestore">${t('restore')}</button></section>${code}`;
 }
 
+const SUPPORT_EMAIL = 'support@groundlearn.com';
+/** The ad network's reason the last chosen ad did not come (iPhone only), added to problem reports. */
+let lastAdWhy = '';
+const BUG_KINDS = ['bugUnclear', 'bugStuck', 'bugRestart', 'bugLooks', 'bugWrong', 'bugOther'] as const;
+/** "Report a problem" (grown-ups only): builds an email to support with what happened, the lab and a little app
+ * information, and opens the email app. Nothing is sent or stored by the game itself. */
+function reportProblem(labId = lastLabId) {
+  const p = active(), mine = p ? labsFor(p.band) : LABS;
+  const opts = `<option value="">${t('bugNoLab')}</option>` + mine.map(l => `<option value="${l.id}" ${l.id === labId ? 'selected' : ''}>${l.icon} ${esc(nm(l.name))}</option>`).join('');
+  sheet('bug', `<h2>🐞 ${t('bugTitle')}</h2><p class="muted">${t('bugIntro')}</p>
+    <div class="bugform">
+      <label>${t('bugWhat')}<select id="bgKind">${BUG_KINDS.map(k => `<option value="${k}">${t(k)}</option>`).join('')}</select></label>
+      <label>${t('bugWhere')}<select id="bgLab">${opts}</select></label>
+      <label>${t('bugMore')}<textarea id="bgText" rows="4" maxlength="800" placeholder="${esc(t('bugPh'))}"></textarea></label>
+    </div>
+    <p class="muted small">${t('bugNote').replace('{email}', SUPPORT_EMAIL)}</p>
+    <div class="row-btns"><button class="btn" data-close>${t('close')}</button><button class="btn primary" id="bgSend">✉️ ${t('bugSend')}</button></div>`);
+  $('#bgSend').onclick = () => {
+    const kind = ($('#bgKind') as HTMLSelectElement).value as Key, lab = LABS.find(l => l.id === ($('#bgLab') as HTMLSelectElement).value);
+    const more = ($('#bgText') as HTMLTextAreaElement).value.trim();
+    const lv = lab ? (() => { try { const r = readSlot(active()?.id || '', lab.world); return lab.progress.kind === 'levels' ? `${labProgress(lab, r)}/${lab.progress.total} levels` : `${labProgress(lab, r)}/${lab.progress.total} found`; } catch { return ''; } })() : '';
+    const W = window as unknown as { __CURIO_VERSION?: string; __CURIO_PLATFORM?: string };
+    const info = [`Curio Island ${W.__CURIO_VERSION || ''}`.trim(), isWeb ? 'web' : (W.__CURIO_PLATFORM || 'browser'), p ? `band: ${p.band}` : '', `lang: ${S.lang}`, S.adFree ? 'ad-free' : '', lastAdWhy ? `last ad problem: ${lastAdWhy}` : '', `screen: ${innerWidth}×${innerHeight}`, navigator.userAgent.replace(/\s*\(KHTML[^)]*\)/, '').slice(0, 160)].filter(Boolean).join(' · ');
+    const body = `${t(kind)}\n${lab ? `Lab: ${lab.name.en}${lv ? ` (${lv})` : ''}` : 'Lab: none'}\n\n${more || '(no details)'}\n\n—\n${info}`;
+    send({ t: 'openUrl', url: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Curio Island: ${t(kind)}${lab ? ` (${lab.name.en})` : ''}`)}&body=${encodeURIComponent(body)}` });
+    toast(`✉️ ${t('bugOpened')}`);
+  };
+}
+
+/** The store's rating prompt, asked for only when a grown-up has passed the parent check into Parent Corner, after real
+ * play (several finished levels), rarely and a few times at most. The child never sees it. The store itself may still
+ * decide not to show it (both stores cap how often it appears). In a browser there is no store, so nothing happens. */
+function maybeAskReview() {
+  if (!inApp) return;
+  const r = RULES.review, asks = S.reviewAsks || 0, now = Date.now();
+  if (asks >= r.maxAsks || (S.reviewAt && now - S.reviewAt < r.gapDays * 86_400_000)) return;
+  if (S.profiles.reduce((n, p) => n + Object.keys(p.levels).length, 0) < r.minLevels) return;
+  S.reviewAsks = asks + 1; S.reviewAt = now; saveShell();
+  // A moment after the corner opens, so the grown-up sees where they are first.
+  setTimeout(() => { if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') send({ t: 'review' }); }, 1500);
+}
+
 function parentCorner() {
   expireAdFree();
   const toggle = (id: string, on: boolean) => `<button class="tog" id="${id}" role="switch" aria-checked="${on}">${on ? t('on') : t('off')}</button>`;
@@ -844,14 +1014,14 @@ function parentCorner() {
   }).join('');
   sheet('parent', `<h2>${t('parentCorner')}</h2>
     <div class="pc">
-      ${locksOn ? fullSection() : adsOn || S.adFree ? adFreeSection() : ''}
-      ${adsOn ? `<section class="kv"><span><b>${t('adHearts')}</b><small>${t('adHeartsNote')}</small></span>${toggle('pcAdH', S.adsForHearts)}</section>` : ''}
+      ${locksOn ? fullSection() : !isWeb && (adsOn || S.adFree) ? adFreeSection() : ''}
+      ${adsOn && !S.adFree ? `<section class="kv"><span><b>${t('adHearts')}</b><small>${t('adHeartsNote')}</small></span>${toggle('pcAdH', S.adsForHearts)}</section>` : ''}
       <section class="kv"><span><b>${t('sound')}</b></span>${toggle('pcSound', S.sound)}</section>
-      <section class="kv"><span><b>${t('voice')}</b></span>${toggle('pcVoice', S.voice !== false)}</section>
       <section class="kv"><span><b>${t('musicLbl')}</b></span>${toggle('pcMusic', S.music !== false)}</section>
       <section class="kv"><span><b>${t('language')}</b></span><span class="seg"><button data-lang="en" aria-pressed="${S.lang === 'en'}">English</button><button data-lang="hi" aria-pressed="${S.lang === 'hi'}">हिंदी</button></span></section>
       <section><h3>${t('players')}</h3>${plist}</section>
       <button class="link" id="pcRules">ℹ️ ${t('rulesBtn')}</button>
+      <section class="tell"><h3>🐞 ${t('bugTitle')}</h3><p class="muted">${t('bugBlurb')}</p><button class="btn" id="pcBug">✉️ ${t('bugBtn')}</button></section>
       <button class="link" id="pcPrivacy">${t('privacy')}</button>
       <section class="about"><h3>${t('aboutTitle')}</h3><p class="muted">${t('aboutBody')}</p><p class="muted">${t('aboutCredits')}</p><p class="muted">${t('aboutNote')}</p><p><b>${t('byGl')}</b> · © 2026</p><button class="link" id="pcLic">${t('licences')}</button></section>
       <section class="tell"><h3>💌 ${t('tellFriend')}</h3><p class="muted">${t('tellBody')}</p><button class="btn primary" id="pcTell">📤 ${t('tellBtn')}</button></section>
@@ -870,7 +1040,6 @@ function parentCorner() {
   document.getElementById('pcTrial')?.addEventListener('click', e => { (e.currentTarget as HTMLButtonElement).disabled = true; trialAsked = true; send({ t: 'startTrial' }); });
   document.getElementById('pcAdH')?.addEventListener('click', () => { S.adsForHearts = !S.adsForHearts; saveShell(); parentCorner(); });
   $('#pcSound').onclick = () => { S.sound = !S.sound; saveShell(); music(!$('#islandHost').hidden && S.sound && S.music !== false); parentCorner(); };
-  $('#pcVoice').onclick = () => { S.voice = S.voice === false; saveShell(); parentCorner(); };
   $('#pcMusic').onclick = () => { S.music = S.music === false; saveShell(); music(!$('#islandHost').hidden && S.sound && S.music !== false); parentCorner(); };
   document.querySelectorAll<HTMLElement>('[data-lang]').forEach(b => b.onclick = () => { S.lang = b.dataset.lang as 'en' | 'hi'; setLang(S.lang); saveShell(); hub(); parentCorner(); });
   document.querySelectorAll<HTMLSelectElement>('[data-band-of]').forEach(s => s.onchange = () => { const p = S.profiles.find(x => x.id === s.dataset.bandOf); if (p) { p.band = s.value as Band; saveShell(); hub(); parentCorner(); } });
@@ -880,6 +1049,7 @@ function parentCorner() {
   document.querySelectorAll<HTMLElement>('[data-reset]').forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.reset); if (p) resetAsk(p); });
   document.querySelectorAll<HTMLElement>('[data-rep]').forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.rep); if (p) report(p); });
   $('#pcPrivacy').onclick = () => send({ t: 'openUrl', url: PRIVACY_URL });
+  $('#pcBug').onclick = () => reportProblem();
   $('#pcTell').onclick = () => send({ t: 'share', text: t('tellText') }); // already behind the parent gate
   $('#pcLic').onclick = () => sheet('licences', `<h2>${t('licences')}</h2>${LICENSES.map(l => `<h3>${esc(l.name)}</h3><pre class="lic">${esc(l.text)}</pre>`).join('')}<div class="row-btns"><button class="btn primary" data-close>${t('close')}</button></div>`);
 }
@@ -887,17 +1057,34 @@ function parentCorner() {
 /* =================================================================== sheets and toasts */
 function sheet(kind: string, html: string) {
   const w = $('#sheet'), s = $('.sheet', w);
+  if (w.hidden) holdToasts();
   w.dataset.kind = kind; s.innerHTML = html; w.hidden = false; syncBanner(!$('#islandHost').hidden);
   s.querySelectorAll<HTMLElement>('[data-close]').forEach(b => b.onclick = () => closeSheet());
   // A tap that opened this sheet also sends a click to whatever is now under the finger. Ignore it.
   const opened = Date.now();
   w.onclick = e => { if (e.target === w && Date.now() - opened > 500) closeSheet(); };
 }
-function closeSheet() { const w = $('#sheet'); if (!w) return; w.hidden = true; w.dataset.kind = ''; syncBanner(!$('#islandHost').hidden); }
+function closeSheet() { const w = $('#sheet'); if (!w) return; const was = !w.hidden; w.hidden = true; w.dataset.kind = ''; syncBanner(!$('#islandHost').hidden); if (was) replayToasts(); }
+
+/** Toasts showing when a sheet opens would sit over its title: they wait, and show again when the sheet closes (if still fresh). */
+let held: { msg: string; at: number }[] = [];
+function holdToasts() {
+  const box = document.getElementById('toasts'); if (!box) return;
+  // Warnings ("Lost a heart") are about that moment, and the sheet that follows explains it: only good news waits.
+  box.querySelectorAll<HTMLElement>('.toast:not(.out):not(.bad)').forEach(el => held.push({ msg: el.dataset.msg || el.textContent || '', at: Date.now() }));
+  box.innerHTML = '';
+}
+function replayToasts() {
+  const fresh = held.filter(h => Date.now() - h.at < 10_000).slice(-2); held = [];
+  fresh.forEach(h => toast(h.msg));
+}
 
 export function toast(msg: string, kind: '' | 'bad' = '') {
-  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg;
+  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg; el.dataset.msg = msg;
   if (!kind && msg.includes(t('levelDone'))) { el.classList.add('lion'); el.insertAdjacentHTML('afterbegin', mascot('cheer')); }
-  const box = $('#toasts'); box.classList.toggle('inworld', !!current); box.appendChild(el);
+  const box = $('#toasts'); box.classList.toggle('inworld', !!current);
+  // At most two at a time: a pile of toasts covered the level-complete card and its buttons.
+  while (box.children.length >= 2) box.firstElementChild!.remove();
+  box.appendChild(el);
   setTimeout(() => el.classList.add('out'), 2200); setTimeout(() => el.remove(), 2700);
 }

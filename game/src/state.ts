@@ -23,6 +23,8 @@ export interface Profile {
   created: number;
   /** Today's Curio of the day (see daily.ts). */
   daily?: { day: string; lab: string; done: boolean };
+  /** Recent Curio-of-the-day labs, oldest first, so new days pick something else. */
+  dailyPast?: string[];
   /** Labs whose worked example the player has already seen. */
   ex?: string[];
   /** Daily treasure chest: the day it was last opened and how many have been opened. */
@@ -57,19 +59,27 @@ export interface Shell {
   adFree: boolean;
   /** When Ad-free comes from a promo code, the moment it ends (ms since 1970); 0 or missing = owned for good. */
   adFreeUntil?: number;
+  /** Offline play used today by a free player (offline.ts): the day, and seconds used. */
+  offDay?: string;
+  offSec?: number;
   seenRules?: boolean;
   /** 'given' or 'skipped' once a grown-up has answered the email question (the address itself is never kept on the device). */
   parentEmail?: 'given' | 'skipped';
   /** When the free 7-day trial ends (ms since 1970), as the store reports it; 0 or missing = never started. iOS only. */
   trialEnd?: number;
+  /** Store rating prompts asked for so far, and when the last one was (ms since 1970). */
+  reviewAsks?: number;
+  reviewAt?: number;
 }
 
 /** Tunable numbers from the plan. Change here, nowhere else. */
 export const RULES = {
+  /** Free players without internet get this much play a day (seconds), then are asked to reconnect. */
+  offlineGraceSec: 600,
   maxHearts: 5,
   refillMin: 20,
   refillMinAdFree: 10,
-  heartCost: 600,
+  heartCost: 150,
   adHeartsPerDay: 5,
   /** Hints: a few free each day, then an optional rewarded ad (never needed: hints stay free once the ad cap is hit or ads are off). */
   freeHintsPerDay: 3,
@@ -85,6 +95,9 @@ export const RULES = {
   /** iOS (Apple Kids Category) is lighter: full-screen ads only after a finished level, further apart, fewer per session; no banner, no double-coins ad. */
   adsIos: { levelGapSec: 300, maxPerSession: 4 },
   /** Free version (iOS until the island is unlocked or during the trial): levels per lab, and discoveries per discovery lab. */
+  /** Store rating prompt: only once the players on this device have finished this many levels in all, at most
+   * this many times ever, this many days apart, and only when a grown-up opens Parent Corner (behind the parent check). */
+  review: { minLevels: 8, maxAsks: 3, gapDays: 120 },
   freeLevels: 2,
   freeFinds: 5,
 };
@@ -124,7 +137,7 @@ export function resetProgress(p: Profile) {
   (['colour', 'inventor', 'tinkerer', 'explorer', 'inventor2'] as WorldId[]).forEach(w => writeRaw(slotKey(p.id, w), null));
   p.coins = 0; p.levels = {}; p.disc = []; p.hearts = RULES.maxHearts; p.heartTs = Date.now(); p.adDay = ''; p.adCount = 0;
   delete (p as { badges?: unknown }).badges; delete (p as { stickers?: unknown }).stickers;
-  delete (p as { daily?: unknown }).daily; delete (p as { ex?: unknown }).ex; delete p.grown; delete p.wearOwn; delete p.wear; delete p.mystWeek;
+  delete (p as { daily?: unknown }).daily; delete p.dailyPast; delete (p as { ex?: unknown }).ex; delete p.grown; delete p.wearOwn; delete p.wear; delete p.mystWeek;
   saveShell();
 }
 export function removeProfile(id: string) {

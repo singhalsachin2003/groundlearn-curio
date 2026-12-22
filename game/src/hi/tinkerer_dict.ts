@@ -183,6 +183,7 @@ export const HI_TK: Record<string, string> = {
  "Start with Oxygen, then add Hydrogen until no hand is left reaching.": "ऑक्सीजन से शुरू करो, फिर तब तक हाइड्रोजन जोड़ो जब तक कोई हाथ ख़ाली न रहे।",
  "Start with the Nitrogen. It needs one hydrogen for each of its hands.": "नाइट्रोजन से शुरू करो। उसके हर हाथ के लिए एक हाइड्रोजन चाहिए।",
  "Stay here": "यहीं रहो",
+ "🏝️ Back to the island": "🏝️ द्वीप पर वापस",
  "Still purple.": "फिर भी बैंगनी।",
  "Straight down": "सीधे नीचे",
  "Straight lines": "सीधी रेखाओं में",
@@ -393,7 +394,8 @@ export const HI_TK: Record<string, string> = {
  "Tap it.": "इसे छुओ।",
  "is in the glass. Pick one more.": "गिलास में है। एक और चुनो।",
  "Ready to mix!": "मिलाने के लिए तैयार!",
- "Guess first, if you like:": "चाहो तो पहले अंदाज़ा लगाओ:",
+ "Guess first (a wrong guess costs a heart):": "पहले अंदाज़ा लगाओ (गलत अंदाज़े पर एक दिल जाता है):",
+ "Your free moves are used up. Extra moves now cost hearts.": "तुम्हारी मुफ़्त चालें ख़त्म। अब ज़्यादा चालों पर दिल जाएँगे।",
  "Hint": "संकेत",
  "Ages 7–10": "7–10 साल",
  "Curio Island": "क्यूरियो द्वीप"

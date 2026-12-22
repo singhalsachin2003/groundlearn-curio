@@ -5,6 +5,7 @@ import { AppState, BackHandler, Linking, Platform, ScrollView, Share, StyleSheet
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { StatusBar } from 'expo-status-bar';
+import Constants from 'expo-constants';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as NavigationBar from 'expo-navigation-bar';
 import { WebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
@@ -16,6 +17,14 @@ type PurchasesMod = typeof import('./src/purchases');
 function load<T>(name: string, get: () => T): T | null { try { return get(); } catch (e) { reportError(e, name); return null; } }
 let adsMod: AdsMod | null | undefined; let buyMod: PurchasesMod | null | undefined;
 const ads = () => (adsMod === undefined ? (adsMod = load('Ads module', () => require('./src/ads') as AdsMod)) : adsMod);
+// The store's own rating prompt, asked for by the game only after a grown-up passes the parent check into Parent Corner.
+// The store decides whether it actually appears (both cap how often), so a refusal or a missing module is simply ignored.
+type ReviewMod = typeof import('expo-store-review');
+let reviewMod: ReviewMod | null | undefined;
+async function askReview() {
+  if (reviewMod === undefined) reviewMod = load('Store review module', () => require('expo-store-review') as ReviewMod);
+  try { if (reviewMod && await reviewMod.isAvailableAsync()) await reviewMod.requestReview(); } catch (e) { reportError(e, 'Store review'); }
+}
 type BannerMod = typeof import('./src/Banner');
 let bannerMod: BannerMod | null | undefined;
 const bannerView = () => (bannerMod === undefined ? (bannerMod = load('Banner module', () => require('./src/Banner') as BannerMod)) : bannerMod);
@@ -31,11 +40,12 @@ const GameView = WebView as unknown as ComponentType<WebViewProps & { ref?: Ref<
 const SAVE_KEY = 'curio-save-v1';
 const ADFREE_KEY = 'curio-adfree-v1';
 const BASE_URL = 'https://curio.groundlearn.app/';
-const OPEN_OK = /^https:\/\/(www\.)?groundlearn\.com\//; // only our own pages, and only from Parent Corner
+// Only our own pages and the support email (Parent Corner's "Report a problem"), and only from Parent Corner.
+const OPEN_OK = /^(https:\/\/(www\.)?groundlearn\.com\/|mailto:support@groundlearn\.com\?)/;
 
 type FromGame =
   | { t: 'ready' } | { t: 'save'; data: Record<string, string> } | { t: 'interstitial' } | { t: 'banner'; mode: 'off' | 'space' | 'ad' } | { t: 'rewarded'; id: number }
-  | { t: 'buyAdFree' } | { t: 'startTrial' } | { t: 'restore' } | { t: 'redeem'; code: string } | { t: 'openUrl'; url: string } | { t: 'exit' }
+  | { t: 'buyAdFree' } | { t: 'startTrial' } | { t: 'restore' } | { t: 'redeem'; code: string } | { t: 'openUrl'; url: string } | { t: 'review' } | { t: 'exit' }
   | { t: 'share'; text: string; png?: string };
 
 /** Open Android's share sheet with a message, or with a picture (the certificate). The game only sends this from behind the parent gate. */
@@ -77,6 +87,12 @@ export default function Root() {
 function App() {
   const web = useRef<WebViewHandle>(null);
   const [boot, setBoot] = useState<string | null>(null);
+  // The newest save the game has sent. If the page process dies (low memory, often around a full-screen ad) the page is
+  // rebuilt from this, not from the save read at launch, which would undo every level finished since the app opened.
+  const latestSave = useRef('{}');
+  const [gen, setGen] = useState(0);
+  const bootScript = (save: string) => `window.__CURIO_SAVE = ${save}; window.__CURIO_PLATFORM = '${Platform.OS}'; window.__CURIO_ADS = ${!!ads()?.available}; window.__CURIO_LOCKS = ${CONFIG.locked}; window.__CURIO_CODES = ${CONFIG.codesOn}; window.__CURIO_TRIAL_DAYS = ${trialDaysAt(Date.now())}; window.__CURIO_VERSION = ${JSON.stringify(Constants.expoConfig?.version || '')}; true;`;
+  const restartGame = useCallback(() => { setBoot(bootScript(latestSave.current)); setGen(g => g + 1); }, []);
   const adFree = useRef(false);
   const adFreeUntil = useRef(0); // a promo code's end (ms); 0 = Ad-free is for good, or off
   const [banner, setBanner] = useState<'off' | 'space' | 'ad'>('off');
@@ -98,8 +114,8 @@ function App() {
       adFreeUntil.current = adFree.current && af !== '1' ? until : 0;
       // The game also learns the platform (iOS has a lighter ad profile), whether this build can show ads at all,
       // and whether it is the free version with the whole-island unlock (iOS).
-      const adsOk = !!ads()?.available;
-      setBoot(`window.__CURIO_SAVE = ${save || '{}'}; window.__CURIO_PLATFORM = '${Platform.OS}'; window.__CURIO_ADS = ${adsOk}; window.__CURIO_LOCKS = ${CONFIG.locked}; window.__CURIO_CODES = ${CONFIG.codesOn}; window.__CURIO_TRIAL_DAYS = ${trialDaysAt(Date.now())}; true;`);
+      latestSave.current = save || '{}';
+      setBoot(bootScript(latestSave.current));
     })();
     try { NavigationBar.setVisibilityAsync('hidden').catch(() => {}); } catch (e) { reportError(e, 'Navigation bar'); }
     // Ads start a moment after launch so a problem there can never stop the app opening.
@@ -133,10 +149,10 @@ function App() {
         toGame({ t: 'adFree', value: adFree.current, price: price.current, was: wasPrice.current, until: adFreeUntil.current || undefined });
         try { billing()?.initPurchases(setAdFree, end => toGame({ t: 'trial', end })).catch(e => reportError(e, 'Purchases')); } catch (e) { reportError(e, 'Purchases'); }
         break;
-      case 'save': AsyncStorage.setItem(SAVE_KEY, JSON.stringify(m.data)).catch(() => {}); break;
+      case 'save': latestSave.current = JSON.stringify(m.data); AsyncStorage.setItem(SAVE_KEY, latestSave.current).catch(() => {}); break;
       case 'interstitial': if (!adFree.current) { setAdCover(true); if (!ads()?.showInterstitial(() => setAdCover(false))) setAdCover(false); } break;
       case 'banner': setBanner(adFree.current ? 'off' : m.mode); break;
-      case 'rewarded': { const a = ads(); setAdCover(true); const ok = adFree.current || !a ? false : await a.showRewarded(); setAdCover(false); toGame({ t: 'rewarded', id: m.id, ok }); break; }
+      case 'rewarded': { const a = ads(); setAdCover(true); const ok = adFree.current || !a ? false : await a.showRewarded(); setAdCover(false); toGame({ t: 'rewarded', id: m.id, ok, why: ok || !a ? undefined : a.lastError() }); break; }
       case 'buyAdFree': { const b = billing(); const r = b ? await b.buyAdFree() : { ok: false, message: 'Purchases are not available right now.' }; if (r.ok) setAdFree(true, undefined, undefined, r.until); toGame({ t: 'purchase', ok: r.ok, message: r.message }); break; }
       case 'startTrial': { const b = billing(); const r = b ? await b.startTrial() : { ok: false, end: 0, message: 'Purchases are not available right now.' }; if (r.end) toGame({ t: 'trial', end: r.end }); if (!r.ok) toGame({ t: 'purchase', ok: false, message: r.message }); break; }
       case 'restore': { const b = billing(); const back = b ? await b.restoreAdFree() : { ok: false, until: 0 }; const ok = back.ok; if (ok) setAdFree(true, undefined, undefined, back.until); toGame({ t: 'purchase', ok, message: ok ? undefined : `No earlier purchase was found on this ${Platform.OS === 'ios' ? 'Apple Account' : 'Google account'}.` }); break; }
@@ -151,6 +167,7 @@ function App() {
       case 'share': if (typeof m.text === 'string' && m.text.length < 600 && (!m.png || m.png.length < 3_000_000)) void shareOut(m.text, m.png); break;
       // Android's back button on the first screen. iOS has no back button, and Apple does
       // not allow an app to close itself, so there it does nothing.
+      case 'review': void askReview(); break;
       case 'exit': if (Platform.OS === 'android') BackHandler.exitApp(); break;
     }
   }, [toGame, setAdFree]);
@@ -161,6 +178,7 @@ function App() {
       <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
         {boot && (
           <GameView
+            key={gen}
             ref={web}
             style={styles.root}
             originWhitelist={['*']}
@@ -176,7 +194,8 @@ function App() {
             textZoom={100}
             allowsBackForwardNavigationGestures={false}
             onShouldStartLoadWithRequest={r => r.url.startsWith(BASE_URL) || r.url.startsWith('about:')}
-            onRenderProcessGone={() => web.current?.reload()}
+            onRenderProcessGone={restartGame}
+            onContentProcessDidTerminate={restartGame}
           />
         )}
         {!boot && <View style={styles.root} />}

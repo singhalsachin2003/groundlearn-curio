@@ -1,4 +1,4 @@
-// No-ads build: used on iOS (and anywhere without an ads.<platform>.ts). Android picks
+// No-ads build: used anywhere without an ads.<platform>.ts (iOS uses ads.ios.ts, Kidoz; Android picks
 // ads.android.ts (AdMob) instead; Metro prefers the platform file, so this one never
 // ships there and the iOS bundle never imports react-native-google-mobile-ads.
 //
@@ -18,3 +18,6 @@ export function showInterstitial(_onDone?: () => void): boolean { return false; 
 
 /** No rewarded ads in this build: the child never gets a reward for an ad that cannot play. */
 export function showRewarded(): Promise<boolean> { return Promise.resolve(false); }
+
+/** Why the last ad did not come, for the grown-ups' problem report. Only iOS (Kidoz) records one. */
+export function lastError(): string { return ''; }

@@ -35,20 +35,29 @@ submitting to the App Store, and bump "Last updated".
 >
 > **Parent email (optional).** As on Android, after the unlock purchase a grown-up may choose to share an email address for news about Curio Island and GroundLearn. It is never asked of a child and is never used for advertising, sold or shared.
 
-Add this paragraph only once kids-safe ads are live in the iOS app (until then the iOS app shows no ads):
+Add this paragraph once a build with Kidoz ads (app/modules/kidoz-ads) is live on the App Store (until then the iOS app shows no ads):
 
-> **Advertising on iPhone and iPad.** The free version may show a few ads from SuperAwesome (AwesomeAds), a network certified for children's apps. Its ads are contextual: they are chosen from the app's content, not from information about your child, and they are reviewed by people before they run. Full-screen ads appear only after a finished level. A child sees a reward ad only when they choose "Watch an ad". Unlocking the whole island removes ads. SuperAwesome receives only the technical information it needs to deliver an ad to the device. [SuperAwesome ad standards](https://www.superawesome.com/superawesome-ad-standards)
+> **Advertising on iPhone and iPad.** The free version may show a few ads from Kidoz, an ad network certified for children's apps (COPPA Safe Harbor through PRIVO) that follows Apple's Kids Category rules: its ads are contextual, chosen from the app's content and not from information about your child, and reviewed by people before they run. A full-screen ad appears only after a finished level, never in the first minutes. A child sees a reward ad only when they choose "Watch an ad" for a heart. There are no banner ads on iPhone and iPad. Unlocking the whole island removes ads. Kidoz receives only the technical information it needs to deliver an ad to the device; the app does not use Apple's advertising identifier and never asks to track. [Kidoz privacy policy](https://www.kidoz.net/privacy-policies)
 
 ## 3. App Store Connect > App Privacy
 
-Answers for the build without ads. Recheck against SuperAwesome's own App Privacy guidance when ads are added.
+The first two rows of the second table are only for a build with Kidoz ads (app/modules/kidoz-ads); leave them out while the iOS app shows no ads.
 
 | Question | Answer |
 | --- | --- |
 | Do you or your third-party partners collect data from this app? | Yes |
 | Contact Info > Email Address | Collected. Purpose: Developer's Advertising or Marketing (news emails to the grown-up). Linked to the user: Yes. Used for tracking: No. |
 | Purchases > Purchase History | Collected (RevenueCat). Purpose: App Functionality. Linked to the user: No (random app-created ID only). Used for tracking: No. |
-| Identifiers, Location, Health, Financial Info, Contacts, User Content, Browsing/Search History, Usage Data, Diagnostics, Sensitive Info, Other | Not collected |
+| Identifiers, Location, Health, Financial Info, Contacts, User Content, Browsing/Search History, Usage Data, Diagnostics, Sensitive Info, Other | Not collected (but see the Kidoz rows below for a build with ads) |
+
+With Kidoz ads, add these two, exactly as Kidoz's "iOS Data Safety" page in its publisher dashboard (accounts.kidoz.net > iOS Data Safety, read 22 Nov 2026) sets them:
+
+| Data type | Answer |
+| --- | --- |
+| Location > Coarse Location (Kidoz) | Collected. Purpose: Developer's Advertising or Marketing only. Linked to the user: No. Used for tracking: No. |
+| Diagnostics > Other Diagnostic Data (Kidoz) | Collected. Purpose: Developer's Advertising or Marketing only. Linked to the user: No. Used for tracking: No. |
+
+Kidoz's reasons: the SDK collects a truncated IP address (city-level location at most, per COPPA), ad interactions (views, clicks, video playback, viewability) and ad diagnostics (performance, loading and playback errors), all sent over TLS, only to serve compliant ads. Everything else on Apple's list stays unticked for Kidoz, including Identifiers, Advertising Data, Product Interaction, Crash Data and Performance Data. The App Store page then shows "Data Linked to You: Contact Info" and "Data Not Linked to You: Purchases, Location, Diagnostics", with no "Data Used to Track You" section.
 | Tracking (App Tracking Transparency) | No tracking; no ATT prompt |
 | Privacy Policy URL | https://groundlearn.com/curio/privacy/ |
 

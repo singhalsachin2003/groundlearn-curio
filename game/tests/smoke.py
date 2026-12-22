@@ -1,11 +1,28 @@
 """Smoke test of the built game in headless Chromium.
-Run: python3 -I tests/smoke.py <out-dir>   (after `npm run build`)."""
+Run: python3 -I tests/smoke.py <out-dir>   (after `npm run build`).
+     python3 -I tests/smoke.py <out-dir> --web   (after `npm run build:web`: the split web build, served from /play/curio-island/)."""
 import sys, pathlib, asyncio, re
 from playwright.async_api import async_playwright
 
 HERE = pathlib.Path(__file__).resolve().parent
-DIST = (HERE.parent / 'dist' / 'index.html').read_text()
-OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/curio-shots'); OUT.mkdir(parents=True, exist_ok=True)
+WEB = '--web' in sys.argv
+ARGS = [a for a in sys.argv[1:] if a != '--web']
+DIST = None if WEB else (HERE.parent / 'dist' / 'index.html').read_text()
+WEB_DIR = HERE.parent / 'dist-web'
+URL = 'https://curio.test/play/curio-island/' if WEB else 'https://curio.test/'
+TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.png': 'image/png', '.webmanifest': 'application/manifest+json'}
+OUT = pathlib.Path(ARGS[0] if ARGS else '/tmp/curio-shots'); OUT.mkdir(parents=True, exist_ok=True)
+
+async def serve(pg):
+    """App build: one HTML file. Web build: the files in dist-web, as the site will serve them."""
+    if not WEB:
+        await pg.route(URL, lambda r: r.fulfill(body=DIST, content_type='text/html')); return
+    async def handle(r):
+        rel = r.request.url.split('/play/curio-island/', 1)[1].split('?')[0] or 'index.html'
+        f = (WEB_DIR / rel).resolve()
+        if WEB_DIR.resolve() not in f.parents or not f.is_file(): await r.fulfill(status=404, body='not found'); return
+        await r.fulfill(body=f.read_bytes(), content_type=TYPES.get(f.suffix, 'application/octet-stream'))
+    await pg.route('https://curio.test/play/curio-island/**', handle)
 
 def check(cond, msg):
     if not cond: raise AssertionError(msg)
@@ -20,12 +37,12 @@ async def dismiss(pg):
     return False
 
 async def run_vp(b, name, w, h):
-    pg = await b.new_page(viewport={'width': w, 'height': h})
+    pg = await b.new_page(viewport={'width': w, 'height': h}, service_workers='block')
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
-    await pg.route('https://curio.test/', lambda r: r.fulfill(body=DIST, content_type='text/html'))
-    await pg.goto('https://curio.test/')
+    await serve(pg)
+    await pg.goto(URL)
     await pg.wait_for_timeout(500)
     async def shot(n):
         try: await pg.screenshot(path=str(OUT / f'{name}-{n}.png'), timeout=60000)
@@ -45,30 +62,33 @@ async def run_vp(b, name, w, h):
     await pg.wait_for_timeout(800)
     coins = await pg.inner_text('#wCoins')
     check(coins.strip() == '45', f'coins after first fold = {coins.strip()} (20 level + 15 discovery + 10 daily)')
-    # Labs without questions: 3 free misses per level, the 4th costs a heart.
-    await pg.evaluate("(() => { const w = document.querySelector('.world-frame').contentWindow; for (let i = 0; i < 3; i++) w.__tries.miss('launch', 9, 3); })()")
-    h = await pg.inner_text('#hHearts'); check(h.strip().startswith('❤️ 5'), 'three free misses cost no heart')
-    await pg.evaluate("document.querySelector('.world-frame').contentWindow.__tries.miss('launch', 9, 3)")
-    h = await pg.inner_text('#hHearts'); check(h.strip().startswith('❤️ 4'), 'fourth miss costs a heart')
+    # Labs without questions: every miss costs a heart, like a wrong answer (no free tries).
+    await pg.evaluate("document.querySelector('.world-frame').contentWindow.__tries.miss('launch')")
+    h = await pg.inner_text('#hHearts'); check(h.strip().startswith('❤️ 4'), 'the first miss costs a heart')
     await pg.keyboard.press('Escape')
     await pg.evaluate("(() => { const d = document.querySelector('.world-frame').contentDocument; const o = d.getElementById('overlay'); if (o && !o.hidden) d.getElementById('mdPri').click(); })()")
     await pg.evaluate("document.getElementById('wBack').click()"); await pg.wait_for_selector('.hub3d')
-    check(await pg.locator('.daily.done').count() == 1, 'Curio of the day shows as done')
+    check(await pg.locator('.daily').count() == 0, 'Curio of the day leaves the hub once it is done')
     await pg.click('#hAll', force=True); prog = await pg.inner_text('.sheet [data-lab="nets"] .cnt'); await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
     check(prog.startswith('1/6'), f'nets card progress {prog}')
     # Wrong answers cost hearts; at zero the out-of-hearts sheet appears and free play continues.
-    await pg.evaluate("window.__shell.active().coins += 600")  # a heart costs 600 coins
+    await pg.evaluate("window.__shell.active().coins += 150")  # a heart costs 150 coins
     for _ in range(5): await pg.evaluate("window.curioWorld.answer(false)")
     hearts = await pg.inner_text('#hHearts'); check(hearts.strip().startswith('❤️ 0'), f'hearts after 5 wrong = {hearts.split()[1]}')
     ok = await pg.evaluate("window.curioWorld.canAnswer()"); check(ok is False, 'cannot answer with 0 hearts')
     await pg.wait_for_selector('.sheet #ohBuy'); await shot('5-out-of-hearts')
     await pg.click('#ohBuy'); await pg.wait_for_timeout(200)
-    hearts = await pg.inner_text('#hHearts'); check(hearts.strip().startswith('❤️ 1'), 'bought a heart for 600 coins')
+    hearts = await pg.inner_text('#hHearts'); check(hearts.strip().startswith('❤️ 1'), 'bought a heart for 150 coins')
     coins = await pg.inner_text('#hCoins'); check(coins.strip() == '45', f'coins after buying = {coins.strip()}')
     for _ in range(1): await pg.evaluate("window.curioWorld.answer(false)")
-    await pg.evaluate("window.curioWorld.canAnswer()"); await pg.wait_for_selector('#ohAd')
-    await pg.click('#ohAd'); await pg.wait_for_timeout(1600)
-    hearts = await pg.inner_text('#hHearts'); check(hearts.strip().startswith('❤️ 1'), 'watched an ad for a heart (browser stand-in)')
+    await pg.evaluate("window.curioWorld.canAnswer()"); await pg.wait_for_selector('.sheet #ohBuy')
+    if WEB:
+        # Web version with ads switched off: no ad offer at all (and no free stand-in reward).
+        check(await pg.locator('#ohAd').count() == 0, 'web: no "watch an ad" offer while web ads are off')
+        await pg.evaluate("(() => { window.__shell.active().hearts = 1; document.querySelector('#sheet [data-close]')?.click(); })()")
+    else:
+        await pg.click('#ohAd'); await pg.wait_for_timeout(1600)
+        hearts = await pg.inner_text('#hHearts'); check(hearts.strip().startswith('❤️ 1'), 'watched an ad for a heart (browser stand-in)')
     # Parent gate then Parent Corner.
     await pg.click('#hParent'); q = await pg.inner_text('.gate-q')
     W = {w: i for i, w in enumerate(['zero','one','two','three','four','five','six','seven','eight','nine'])}
@@ -76,21 +96,30 @@ async def run_vp(b, name, w, h):
     a_txt, b_txt = q.split('×'); b_txt = b_txt.split('=')[0].strip(); a_txt = a_txt.strip()
     parts = a_txt.split('-'); a = T[parts[0]] + (W[parts[1]] if len(parts) > 1 else 0)
     await pg.fill('#gIn', str(a * W[b_txt])); await pg.click('#gOk')
-    await pg.wait_for_selector('#pcAdH'); await shot('6-parent')
-    await pg.click('#pcBuy'); await pg.wait_for_selector('#emSkip'); await shot('6b-email'); await pg.fill('#emIn', 'nope'); await pg.click('#emGo'); check(await pg.locator('#emErr').is_visible(), 'bad email is refused'); await pg.click('#emSkip'); await pg.wait_for_timeout(900)
-    txt = await pg.inner_text('.sheet'); check('Ad-free is on' in txt, 'Ad-free purchase (browser stand-in)')
+    await pg.wait_for_selector('#pcPrivacy' if WEB else '#pcAdH'); await shot('6-parent')
+    if WEB:
+        check(await pg.locator('#pcBuy').count() == 0, 'web: no Ad-free purchase in Parent Corner')
+        await pg.evaluate("window.curioNative.receive({ t: 'adFree', value: true })")  # same state as the app path below
+    else:
+      await pg.click('#pcBuy'); await pg.wait_for_selector('#emSkip'); await shot('6b-email'); await pg.fill('#emIn', 'nope'); await pg.click('#emGo'); check(await pg.locator('#emErr').is_visible(), 'bad email is refused'); await pg.click('#emSkip'); await pg.wait_for_timeout(900)
+    if not WEB: txt = await pg.inner_text('.sheet'); check('Ad-free is on' in txt, 'Ad-free purchase (browser stand-in)')
     await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
     # Second player in the Explorer band sees Colour Studio only.
     await pg.click('#hWho'); await pg.click('#pAdd'); await pg.fill('#npName', 'Tara'); await pg.click('[data-band="explorer"]'); await pg.click('#npGo')
     await pg.wait_for_selector('.hub3d'); await pg.wait_for_timeout(800); await shot('7-hub-explorer')
     for _ in range(3): await pg.evaluate("window.curioWorld.answer(false)")
-    h = await pg.inner_text('#hHearts'); check(h.strip().startswith('❤️ 5'), 'explorer loses no hearts on wrong answers')
-    await pg.click('#hAll', force=True); n_labs = await pg.locator('.sheet [data-lab]').count(); check(n_labs == 16, f'explorer sees {n_labs} playable labs (Colour Studio and fifteen of their own)'); check(await pg.locator('.sheet [data-lab="forge"]').count() == 0, 'explorer does not see Inventor labs'); await shot('7b-all-explorer')
+    h = await pg.evaluate("window.__shell.active().hearts"); check(h == 5, 'explorer loses no hearts on wrong answers')
+    check(not await pg.locator('#hHearts').is_visible(), 'explorer sees no hearts counter')
+    await pg.click('#hAll', force=True); n_labs = await pg.locator('.sheet [data-lab]').count(); check(n_labs == 14, f'explorer sees {n_labs} playable labs (Colour Studio and thirteen of their own)'); check(await pg.locator('.sheet .lab.soon').count() == 2, 'explorer sees two coming-soon labs'); check(await pg.locator('.sheet [data-lab="float"]').count() == 0, 'a coming-soon lab cannot be opened'); check(await pg.locator('.sheet [data-lab="forge"]').count() == 0, 'explorer does not see Inventor labs'); await shot('7b-all-explorer')
     await pg.click('.sheet [data-lab="colour"]'); await pg.wait_for_timeout(3000); check(await dismiss(pg), 'worked example shows on first visit'); await shot('8-colour')
+    # Colour Studio: while Kavya asks for orange, a pink mix is a wrong try and is not ticked off.
+    CT = "document.querySelector('.world-frame').contentWindow.__colourTest"
+    r = await pg.evaluate(f"{CT}.paint({{ red: 1, white: 1 }}, 'white')"); check(r['wrong'] and 'pink' not in r['found'], 'colour studio: a colour other than the goal is a wrong try and is not discovered')
+    r = await pg.evaluate(f"{CT}.wash()"); check(not r['wrong'], 'colour studio: washing the bowl starts a fresh try')
     await pg.evaluate("document.getElementById('wBack').click()"); await pg.wait_for_selector('.hub3d')
     # Explorer labs: six rounds each, solved through the world's hook; wrong answers never cost hearts.
     WJ = "document.querySelector('.world-frame').contentWindow.__curio"
-    for lab in ('fizz', 'seesaw', 'bulb', 'scales', 'baby', 'pond', 'share', 'clock', 'pattern', 'daynight', 'mix', 'states', 'float', 'count', 'home'):
+    for lab in ('fizz', 'seesaw', 'bulb', 'scales', 'baby', 'pond', 'share', 'clock', 'pattern', 'daynight', 'mix', 'states', 'count'):
         await pg.click('#hAll', force=True); await pg.click(f'.sheet [data-lab="{lab}"]'); await pg.wait_for_timeout(1800); await dismiss(pg)
         if lab == 'fizz':
             await shot('7c-fizz'); MU = "document.querySelector('.world-frame').contentDocument.getElementById('mute')"
@@ -106,7 +135,7 @@ async def run_vp(b, name, w, h):
     await pg.click('.sheet [data-lab="circuit"]'); await pg.wait_for_timeout(2500); check(await dismiss(pg), 'worked example shows on first visit'); await shot('9-circuit')
     await pg.evaluate("document.getElementById('wBack').click()")
     # The four newer Inventor labs: solve each level, answer the bonus question (first option is right).
-    for lab, n in (('matter', 5), ('fraction', 6), ('sound', 5), ('cell', 5), ('moon', 6), ('area', 6), ('decimal', 6), ('pythag', 6), ('ph', 6), ('filter', 6), ('angle', 6)):
+    for lab, n in (('matter', 5), ('fraction', 6), ('sound', 5), ('cell', 5), ('moon', 6), ('area', 6), ('decimal', 6), ('pythag', 6), ('filter', 6)):
         await pg.click('#hAll', force=True); await pg.click(f'.sheet [data-lab="{lab}"]'); await pg.wait_for_timeout(1800); await dismiss(pg)
         if lab in ('matter', 'cell'): await shot(f'9b-{lab}')
         for i in range(n):
@@ -161,7 +190,7 @@ async def run_vp(b, name, w, h):
         prog = await pg.inner_text(f'.sheet [data-lab="{lab}"] .cnt'); check(prog.startswith(want), f'{lab} progress {prog}')
     await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
     # Round 4 Tinkerer labs (hosted in the second Inventor world): solve every level, answer the bonus question.
-    for lab, n in (('groups', 6), ('ladoo', 6), ('symmetry', 6), ('water', 6), ('magnet', 5), ('life', 6), ('senses', 5), ('plants', 5), ('materials', 5), ('shapes', 5), ('forces', 5), ('coins', 5)):
+    for lab, n in (('groups', 6), ('ladoo', 6), ('symmetry', 6), ('water', 6), ('senses', 5), ('plants', 5), ('materials', 5), ('shapes', 5), ('forces', 5), ('coins', 5)):
         await pg.click('#hAll', force=True); await pg.click(f'.sheet [data-lab="{lab}"]'); await pg.wait_for_timeout(1800); await dismiss(pg)
         if lab == 'groups': await shot('17b-groups')
         for i in range(n):
