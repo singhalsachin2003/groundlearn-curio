@@ -49,6 +49,8 @@ final class SuperAwesomeBridge {
   private var onRewardedDone: ((String) -> Void)?
   private var rewardedShowing = false
   private var earned = false
+  /// Counts reward requests, so the time limit of an earlier request cannot end a later one.
+  private var rewardedRequest = 0
   private(set) var lastError = ""
 
   private func note(_ what: String) {
@@ -119,12 +121,14 @@ final class SuperAwesomeBridge {
     onRewardedDone = done
     earned = false
     rewardedShowing = false
+    rewardedRequest += 1
+    let request = rewardedRequest
     VideoAd.setCallback({ [weak self] pid, event in
       DispatchQueue.main.async { self?.videoEvent(pid, event) }
     }, forPlacement: placementId)
     VideoAd.load(withPlacementId: placementId)
     DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-      guard let self = self, self.onRewardedDone != nil, !self.rewardedShowing else { return }
+      guard let self = self, self.rewardedRequest == request, self.onRewardedDone != nil, !self.rewardedShowing else { return }
       self.note("reward ad: none arrived within \(Int(wait)) seconds")
       self.finishRewarded("none")
     }

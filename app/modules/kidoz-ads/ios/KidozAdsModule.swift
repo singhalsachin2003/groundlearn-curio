@@ -56,6 +56,8 @@ public class KidozAdsBridge: NSObject, KidozInitDelegate, KidozInterstitialDeleg
   private var rewarded: KidozRewardedAd?
   private var onRewardedDone: ((String) -> Void)?
   private var earned = false
+  /// Counts reward requests, so the time limit of an earlier request cannot end a later one.
+  private var rewardedRequest = 0
   /// Kidoz's reason for the last failure, kept so a grown-up's problem report can say why no ad came.
   private(set) var lastError = ""
 
@@ -85,7 +87,9 @@ public class KidozAdsBridge: NSObject, KidozInitDelegate, KidozInterstitialDeleg
   }
 
   func showInterstitial(done: @escaping (Bool) -> Void) {
-    guard let ad = interstitial, ad.isLoaded(), let vc = Self.topViewController() else { done(false); loadInterstitial(); return }
+    // An ad that has gone stale is dropped, so a fresh one loads and the backup network is not blocked by it.
+    if let ad = interstitial, !ad.isLoaded() { interstitial = nil; interstitialReady = false }
+    guard let ad = interstitial, let vc = Self.topViewController() else { done(false); loadInterstitial(); return }
     interstitial = nil
     interstitialReady = false
     onInterstitialDone = done
@@ -117,9 +121,11 @@ public class KidozAdsBridge: NSObject, KidozInitDelegate, KidozInterstitialDeleg
     guard onRewardedDone == nil else { done("none"); return }
     onRewardedDone = done
     earned = false
+    rewardedRequest += 1
+    let request = rewardedRequest
     KidozRewardedAd.load(delegate: self)
     DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-      guard let self = self, self.onRewardedDone != nil, self.rewarded == nil else { return }
+      guard let self = self, self.rewardedRequest == request, self.onRewardedDone != nil, self.rewarded == nil else { return }
       self.note("reward ad: none arrived within \(Int(wait)) seconds")
       self.finishRewarded("none")
     }
