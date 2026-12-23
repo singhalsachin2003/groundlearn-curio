@@ -11,6 +11,7 @@
 | A 7-day free trial (`curio_trial_7day`) and a one-time unlock (`curio_full_island`, "Unlock Everything", ₹149) in Parent Corner. Whoever bought Remove Ads already owns the unlock | ✓ | – | `game/tests/locks.py` with a stand-in for the store. Try on a phone with a sandbox account |
 | Each child's progress report comes with the purchase, not the trial. Until then Parent Corner shows a marked sample report | ✓ | – | `game/tests/locks.py` |
 | "Have an offer code?" in Parent Corner opens Apple's own sheet; `CURIOGIFT` opens every lab free, for good (500 uses, until 31 Jan 2027) | ✓ | – | `game/tests/promo.py`, `locks.py`. Try on a phone with a sandbox code from the same offer page |
+| AdMob is the only ad network again; Kidoz is removed from the app (Vrinda, 23 Dec 2026) | – | ✓ | Type check, Android bundle. Check ads on a phone with the preview build |
 | When no ad network has an ad, "Show me" and an asked-for hint play anyway ("No ad right now, so this one is free!"). It still counts toward the 10-a-day limit. Closing an ad early still gives nothing. Hearts and double coins are unchanged | – | ✓ | Browser check: 8 cases (watched, no ad, closed early, × Show me and hint) |
 | Full-screen ads may also come when a child starts the next level after finishing one (before, only when leaving a lab), never while a card is open | – | ✓ | Browser check: 5 steps, plus Ad-free and the first 3 minutes |
 | The double-coins offer is skipped when a full-screen ad has just come between levels, so two ads are never stacked | – | ✓ | Code |
@@ -31,6 +32,14 @@ other stable network. Vrinda chose the 15-free-labs model on 23 Dec 2026. The re
 4. **Age rating:** answer No to advertising. **App Privacy:** remove the ad rows (`docs/app-store-privacy.md`).
 5. **Privacy policy** (groundlearn.com/curio/privacy): the iPhone section says the app has no ads.
 6. **Test on the iPhone:** a locked lab, the trial, the purchase, Restore purchase, and `CURIOGIFT`.
+
+## Play Console and website, after the Android build has replaced 0.2.2
+
+0.2.2 still shows Kidoz ads, so keep these as they are until then:
+
+1. **Play Console → Data safety:** take out what was declared only for Kidoz. Keep AdMob's, RevenueCat's and the parent email.
+2. **Privacy policy:** take Kidoz out of the Android section, and out of the iPhone section once iOS 0.2.3 is live.
+3. **app-ads.txt** (groundlearn.com): Kidoz's lines can go once neither store has a version with Kidoz.
 
 ---
 
@@ -121,6 +130,8 @@ Curio Island को GroundLearn ने बनाया है।
 **Keywords** (100 max): विज्ञान,गणित,बच्चे,लैब,रसायन,भौतिकी,जीव विज्ञान,रंग,सर्किट,पहेली,हिंदी,सीखना
 
 ## Android: Kidoz first, AdMob as backup (branch `android-kidoz`, 15 Dec 2026)
+
+In build 10 (0.2.2) only: removed from the next build, see the top of this page.
 
 - Kidoz SDK 11.0.0 on Android (`app/modules/kidoz-ads/android`), same publisher and token as iOS. The app asks Kidoz
   first; when Kidoz has no ad, AdMob shows one as before. Full-screen: Kidoz's loaded ad, else AdMob's. Reward: up to
