@@ -1,6 +1,5 @@
-// No-ads build: used anywhere without an ads.<platform>.ts (iOS uses ads.ios.ts, Kidoz; Android picks
-// ads.android.ts (AdMob) instead; Metro prefers the platform file, so this one never
-// ships there and the iOS bundle never imports react-native-google-mobile-ads.
+// No ads: used on every platform without an ads.<platform>.ts, which today means iOS (Android picks ads.android.ts;
+// Metro prefers the platform file), so the iOS app holds no ad network at all.
 //
 // A build without ads answers every ad request "not available", so the game hides ad offers
 // instead of showing dead buttons.

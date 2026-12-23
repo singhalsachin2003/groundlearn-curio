@@ -40,12 +40,11 @@ export const inApp = !!rn;
 
 // Set by the app before the page loads (App.tsx boot script).
 const W = window as unknown as { __CURIO_PLATFORM?: string; __CURIO_ADS?: boolean; __CURIO_LOCKS?: boolean; __CURIO_CODES?: boolean; __CURIO_OFFER_CODES?: boolean; __CURIO_TRIAL_DAYS?: number; __CURIO_WEBADS?: WebAdsConfig };
-/** Running inside the iOS app: a lighter ad profile (Apple Kids Category). */
+/** Running inside the iOS app (Apple Kids Category): no ads, some labs locked. */
 export const isIOS = W.__CURIO_PLATFORM === 'ios';
-/** False when the app around the game cannot show ads (the iOS build until its kids-certified
- * network is added): every ad offer and the Ad-free upgrade are then hidden. In a browser, ads are simulated. */
+/** False when the app around the game has no ads (iOS): every ad offer and the Ad-free upgrade are then hidden. In a browser, ads are simulated. */
 export const adsOn = W.__CURIO_ADS !== false;
-/** Free version with a one-time "whole island" unlock and a 7-day trial (the iOS app). Android and the browser keep every level open. */
+/** Free version (the iOS app): 15 free labs, a 7-day trial and a one-time "whole island" unlock. Android and the browser keep every lab open. */
 export const locksOn = W.__CURIO_LOCKS === true;
 /** The public web version (groundlearn.com/play/curio-island/). */
 export const isWeb = !rn && W.__CURIO_PLATFORM === 'web';

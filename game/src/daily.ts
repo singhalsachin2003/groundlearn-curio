@@ -2,6 +2,7 @@
 // the next time the player finishes a new level, wins a new star or makes a new
 // discovery in that lab, today. No streaks and no penalty for skipping a day.
 import { LABS, labProgress, type Band, type Lab } from './labs';
+import { labOpen } from './access';
 import { readSlot, saveShell, addCoins, RULES, type Profile } from './state';
 import type { ZoneId } from './island';
 
@@ -91,8 +92,8 @@ export function labsFor(band: Band): Lab[] {
 /** Today's ask for this player, chosen once per day from labs they have not finished. */
 export function dailyFor(p: WithDaily): Daily | null {
   const d = today();
-  if (p.daily && p.daily.day === d && LABS.some(l => l.id === p.daily!.lab)) return p.daily;
-  const open = labsFor(p.band).filter(l => labProgress(l, readSlot(p.id, l.world)) < l.progress.total);
+  if (p.daily && p.daily.day === d && LABS.some(l => l.id === p.daily!.lab) && labOpen(p.daily.lab)) return p.daily;
+  const open = labsFor(p.band).filter(l => labOpen(l.id) && labProgress(l, readSlot(p.id, l.world)) < l.progress.total);
   if (!open.length) return null;
   // Remember the last few asks and skip them, so the same lab does not come back day after day
   // (a band can have as few as a dozen open labs, and a plain hash repeated them often).

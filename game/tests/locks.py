@@ -1,4 +1,4 @@
-"""Free version (iOS) checks: level and discovery gates, daily lab open, trial, unlock, and default (Android/browser) unchanged.
+"""Free version (iOS) checks: 15 free labs, locked labs, no ads, trial, unlock, and default (Android/browser) unchanged.
 Run: python3 -I tests/locks.py [out-dir]   (after `npm run build`)."""
 import sys, pathlib, asyncio, json
 from playwright.async_api import async_playwright
@@ -14,7 +14,7 @@ TODAY = "new Date().toISOString().slice(0,10)"
 async def setup(b, locks, band='inventor'):
     pg = await b.new_page(viewport={'width': 430, 'height': 900})
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-    if locks: await pg.add_init_script("window.__CURIO_LOCKS = true; window.__CURIO_PLATFORM = 'ios'; window.__CURIO_ADS = false;")
+    if locks: await pg.add_init_script("window.__CURIO_LOCKS = true; window.__CURIO_PLATFORM = 'ios'; window.__CURIO_ADS = false; window.__CURIO_OFFER_CODES = true;")
     await pg.route('https://curio.test/', lambda r: r.fulfill(body=DIST, content_type='text/html'))
     await pg.goto('https://curio.test/'); await pg.wait_for_selector('#obNext')
     for _ in range(2): await pg.click('#obNext')
@@ -47,67 +47,65 @@ async def parent(pg):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader'])
-        # --- iOS free version, Inventor band
-        pg, errs = await setup(b, True)
-        await seed(pg, 'inventor', {'tab': 'nets', 'netsLevel': 3, 'netsDone': {'0': True, '1': True}}, 'launch', ['nets', 'launch', 'forge'])
-        await enter(pg, 'nets'); await pg.screenshot(path=str(OUT / 'lock-level.png'))
-        check(await sheet_kind(pg) == 'lock', 'level 4 of Cube Nets shows the lock sheet')
-        sv = await wsave(pg, 'curio-inventor-v1'); check(sv.get('netsLevel') == 1, f"world falls back to level 2 (netsLevel={sv.get('netsLevel')})")
-        await back(pg)
-        await pg.click('#hAll', force=True); await pg.wait_for_selector('.sheet [data-lab="nets"]')
-        check(await pg.locator('.sheet [data-lab="nets"] .tag.lock').count() == 1, 'Cube Nets card shows a lock')
-        check(await pg.locator('.sheet [data-lab="launch"] .tag.lock').count() == 0, "today's Curio lab card has no lock")
-        await pg.screenshot(path=str(OUT / 'lock-cards.png')); await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
-        # Daily lab is fully open today.
-        await seed(pg, 'inventor', {'tab': 'launch', 'launchLevel': 4, 'launchStars': {'0': 3, '1': 3}}, 'launch', ['nets', 'launch', 'forge'])
-        await enter(pg, 'launch')
-        check(await sheet_kind(pg) != 'lock', "Curio of the day lab opens at level 5 with no lock")
-        sv = await wsave(pg, 'curio-inventor-v1'); check(sv.get('launchLevel') == 4, f"launch stays on level 5 (launchLevel={sv.get('launchLevel')})")
-        await back(pg)
-        # Discoveries: 5 free.
-        r = await pg.evaluate("[window.curioWorld.findOpen('forge', 4), window.curioWorld.findOpen('forge', 5)]")
-        check(r == [True, False], f'forge discoveries: 5th allowed, 6th locked {r}')
-        check(await sheet_kind(pg) == 'lock', 'the 6th discovery shows the lock sheet'); await pg.screenshot(path=str(OUT / 'lock-found.png'))
+        # --- iOS free version: what each band can open. Colour Studio is shared, so the free labs add up to 15.
+        free = {'explorer': {'colour', 'mix', 'fizz', 'seesaw', 'count', 'baby'}, 'tinkerer': {'colour', 'atom', 'mirror', 'coins', 'shapes', 'chain'}, 'inventor': {'colour', 'forge', 'launch', 'nets', 'body'}}
+        check(len(set().union(*free.values())) == 15, '15 free labs in all')
+        for band in ('explorer', 'tinkerer', 'inventor'):
+            pg, errs = await setup(b, True, band)
+            daily = await pg.evaluate("window.__shell.active().daily.lab"); check(daily in free[band], f'{band}: the Curio of the day is a free lab ({daily})')
+            await pg.click('#hAll', force=True); await pg.wait_for_selector('.sheet [data-lab]')
+            got = await pg.evaluate("[...document.querySelectorAll('.sheet button[data-lab]')].filter(b => !b.querySelector('.tag.lock')).map(b => b.dataset.lab)")
+            check(set(got) == free[band], f'{band}: unlocked cards are the free labs {sorted(got)}')
+            await pg.screenshot(path=str(OUT / f'cards-{band}.png'))
+            lab = await pg.evaluate("[...document.querySelectorAll('.sheet button[data-lab]')].find(b => b.querySelector('.tag.lock')).dataset.lab")
+            await pg.click(f'.sheet [data-lab="{lab}"]'); await pg.wait_for_timeout(500)
+            check(await sheet_kind(pg) == 'lock' and await pg.locator('.world-frame').count() == 0, f'{band}: tapping {lab} shows the lock sheet and does not open the lab')
+            await pg.screenshot(path=str(OUT / f'lock-{band}.png')); await pg.click('#lkBack'); check(await sheet_kind(pg) == 'all', f'{band}: "Pick another lab" goes to the list')
+            await pg.evaluate("window.__shell.mysterySheet()"); m = await pg.locator('.sheet [data-lab]').get_attribute('data-lab'); check(m in free[band], f'{band}: the weekend mystery lab is free ({m})')
+            check(not errs, f'no page errors ({band}) {errs[:2]}')
+            if band != 'inventor': await pg.close()
         await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
+        # Every level of a free lab opens; hints and Show me need no ad.
+        await seed(pg, 'inventor', {'tab': 'nets', 'netsLevel': 4, 'netsDone': {'0': True, '1': True, '2': True, '3': True}}, 'launch', ['nets', 'launch', 'forge'])
+        await enter(pg, 'nets'); sv = await wsave(pg, 'curio-inventor-v1')
+        check(await sheet_kind(pg) != 'lock' and sv.get('netsLevel') == 4, 'a free lab opens at level 5')
+        r = await pg.evaluate("(() => { let h = 0, s = 0; for (let i = 0; i < 12; i++) { window.curioWorld.hint(() => h++); window.curioWorld.showMe(() => s++); } return [h, s, window.curioWorld.showMeFree()]; })()")
+        check(r == [12, 12, True], f'hints and Show me always open, with no ad {r}')
+        r = await pg.evaluate("window.curioWorld.findOpen('forge')"); check(r is True, 'free discovery lab: no discovery limit')
+        await back(pg)
+        # A trial that ends while the child is inside a locked lab: the next level stops kindly.
+        r = await pg.evaluate("[window.curioWorld.levelOpen('graph', 3), window.curioWorld.findOpen('react')]"); check(r == [0, False] and await sheet_kind(pg) == 'lock', f'locked lab: later levels and discoveries stop {r}')
+        await pg.click('#lkBack'); await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
+        # How to play has no ad wording.
+        await pg.click('#hRules'); txt = await pg.inner_text('.rulelist'); check('watch a short ad' not in txt and 'no ads' in txt, 'How to play says there are no ads'); await pg.click('#ruOk')
         # Parent Corner: trial offer with full disclosure, then start the trial (browser stand-in).
         await parent(pg); await pg.screenshot(path=str(OUT / 'parent-free.png'), full_page=True)
         txt = await pg.inner_text('.pc')
         check(await pg.locator('#pcTrial').count() == 1 and await pg.locator('#pcBuy').count() == 1, 'Parent Corner offers the 7-day trial and the unlock')
-        check('7 days' in txt and 'Nothing is charged' in txt and 'lock again' in txt, 'trial terms (duration, no charge, what locks after) are shown before it starts')
+        check('15 labs' in txt and '7 days' in txt and 'Nothing is charged' in txt and 'lock again' in txt and '₹149' in txt, 'trial terms (duration, no charge, what locks after, the price) are shown before it starts')
+        check(await pg.locator('#pcOffer').count() == 1, 'Parent Corner has "Have an offer code?"')
         check(await pg.locator('#pcAdH').count() == 0, 'no reward-ads switch without ads')
         await pg.click('#pcTrial'); await pg.wait_for_timeout(1200)
         end = await pg.evaluate("window.__shell.S.trialEnd || 0"); now = await pg.evaluate("Date.now()")
         check(6.9 * 86400e3 < end - now < 7.1 * 86400e3, 'trial runs for 7 days')
         check(await pg.locator('.pc .trial').count() == 1, 'Parent Corner shows the days left'); await pg.screenshot(path=str(OUT / 'parent-trial.png'), full_page=True)
         await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
-        r = await pg.evaluate("window.curioWorld.levelOpen('nets', 5)"); check(r == 5, 'during the trial every level opens')
+        await enter(pg, 'graph'); check(await pg.locator('.world-frame').count() == 1, 'during the trial a locked lab opens'); await back(pg)
         # Trial over.
-        await pg.evaluate("window.__shell.S.trialEnd = Date.now() - 1000")
-        r = await pg.evaluate("window.curioWorld.levelOpen('nets', 5)"); check(r == 1, 'after the trial, levels after 2 lock again')
-        await pg.evaluate("document.querySelector('#sheet [data-close]')?.click()")
+        await pg.evaluate("window.__shell.S.trialEnd = Date.now() - 1000; window.__shell.hub()"); await pg.click('#hAll', force=True)
+        check(await pg.locator('.sheet [data-lab="graph"] .tag.lock').count() == 1, 'after the trial the lab locks again, even though it was opened')
+        await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
         await parent(pg); txt = await pg.inner_text('.pc')
         check('trial has ended' in txt and await pg.locator('#pcTrial').count() == 0, 'ended trial is not offered again')
-        # Unlock (browser stand-in for the purchase).
-        await pg.click('#pcBuy'); await pg.wait_for_selector('#emSkip'); await pg.click('#emSkip'); await pg.wait_for_timeout(1200)
-        check(await pg.evaluate("window.__shell.S.adFree") is True, 'unlock purchase sets the whole island open')
-        await parent(pg) if await sheet_kind(pg) != 'parent' else None
-        txt = await pg.inner_text('.pc'); check('unlocked' in txt, 'Parent Corner thanks the family'); await pg.screenshot(path=str(OUT / 'parent-owned.png'), full_page=True)
+        # The app reports the unlock the same way for a purchase, a restored purchase and Apple's offer code.
+        await pg.click('#pcBuy'); await pg.wait_for_selector('#emSkip'); await pg.click('#emSkip'); await pg.wait_for_timeout(300)
+        await pg.evaluate("window.curioNative.receive({ t: 'adFree', value: true })"); await pg.wait_for_timeout(900)
+        check(await pg.evaluate("window.__shell.S.adFree") is True, 'the unlock sets the whole island open')
+        if await sheet_kind(pg) != 'parent': await parent(pg)
+        txt = await pg.inner_text('.pc'); check('unlocked' in txt and await pg.locator('#pcOffer').count() == 0, 'Parent Corner thanks the family'); await pg.screenshot(path=str(OUT / 'parent-owned.png'), full_page=True)
         await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
-        r = await pg.evaluate("[window.curioWorld.levelOpen('nets', 5), window.curioWorld.findOpen('forge', 20)]"); check(r == [5, True], 'unlocked: every level and discovery open')
-        check(not errs, f'no page errors {errs[:2]}')
-        await pg.close()
-        # --- Explorer band (start(i) engine) and Tinkerer engine via inventor2
-        pg, errs = await setup(b, True, 'explorer')
-        await seed(pg, 'explorer', {'tab': 'seesaw', 'seesawDone': {'0': True, '1': True}}, 'fizz', ['seesaw', 'fizz'])
-        await enter(pg, 'seesaw'); check(await sheet_kind(pg) == 'lock', 'Explorer lab: level 3 shows the lock sheet')
-        await pg.screenshot(path=str(OUT / 'lock-explorer.png')); await back(pg)
-        check(not errs, f'no page errors (explorer) {errs[:2]}'); await pg.close()
-        pg, errs = await setup(b, True, 'tinkerer')
-        await seed(pg, 'inventor2', {'tab': 'groups', 'groupsDone': {'0': True, '1': True}}, 'atom', ['groups', 'atom'])
-        await enter(pg, 'groups'); check(await sheet_kind(pg) == 'lock', 'inventor2 lab: level 3 shows the lock sheet'); await back(pg)
-        await seed(pg, 'tinkerer', {'tab': 'mirror', 'mirrorLevel': 2, 'mirrorStars': {'0': 3, '1': 3}}, 'atom', ['groups', 'atom', 'mirror'])
-        await enter(pg, 'mirror'); check(await sheet_kind(pg) == 'lock', 'tinkerer lab: level 3 shows the lock sheet'); await back(pg)
-        check(not errs, f'no page errors (tinkerer) {errs[:2]}'); await pg.close()
+        await pg.click('#hAll', force=True); check(await pg.locator('.sheet .tag.lock').count() == 0, 'unlocked: no lab is locked'); await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
+        check(not errs, f'no page errors {errs[:2]}'); await pg.close()
         # --- Default build (Android / browser): nothing locked
         pg, errs = await setup(b, False)
         await seed(pg, 'inventor', {'tab': 'nets', 'netsLevel': 3, 'netsDone': {'0': True, '1': True}}, 'launch', ['nets'])

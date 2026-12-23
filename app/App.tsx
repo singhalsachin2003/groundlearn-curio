@@ -30,7 +30,7 @@ let bannerMod: BannerMod | null | undefined;
 const bannerView = () => (bannerMod === undefined ? (bannerMod = load('Banner module', () => require('./src/Banner') as BannerMod)) : bannerMod);
 const billing = () => (buyMod === undefined ? (buyMod = load('Purchases module', () => require('./src/purchases') as PurchasesMod)) : buyMod);
 import { onCrash, reportError, LAST_ERROR_KEY } from './src/crash';
-import { CONFIG, trialDaysAt } from './src/config';
+import { CONFIG } from './src/config';
 import { Component, type ReactNode } from 'react';
 
 // The library's class typing collapses to `never` under current TypeScript; describe what we use.
@@ -91,7 +91,7 @@ function App() {
   // rebuilt from this, not from the save read at launch, which would undo every level finished since the app opened.
   const latestSave = useRef('{}');
   const [gen, setGen] = useState(0);
-  const bootScript = (save: string) => `window.__CURIO_SAVE = ${save}; window.__CURIO_PLATFORM = '${Platform.OS}'; window.__CURIO_ADS = ${!!ads()?.available}; window.__CURIO_LOCKS = ${CONFIG.locked}; window.__CURIO_CODES = ${CONFIG.codesOn}; window.__CURIO_OFFER_CODES = ${CONFIG.offerCodesOn}; window.__CURIO_TRIAL_DAYS = ${trialDaysAt(Date.now())}; window.__CURIO_VERSION = ${JSON.stringify(Constants.expoConfig?.version || '')}; true;`;
+  const bootScript = (save: string) => `window.__CURIO_SAVE = ${save}; window.__CURIO_PLATFORM = '${Platform.OS}'; window.__CURIO_ADS = ${!!ads()?.available}; window.__CURIO_LOCKS = ${CONFIG.locked}; window.__CURIO_CODES = ${CONFIG.codesOn}; window.__CURIO_OFFER_CODES = ${CONFIG.offerCodesOn}; window.__CURIO_TRIAL_DAYS = ${CONFIG.trialDays}; window.__CURIO_VERSION = ${JSON.stringify(Constants.expoConfig?.version || '')}; true;`;
   const restartGame = useCallback(() => { setBoot(bootScript(latestSave.current)); setGen(g => g + 1); }, []);
   const adFree = useRef(false);
   const adFreeUntil = useRef(0); // a promo code's end (ms); 0 = Ad-free is for good, or off
@@ -112,8 +112,8 @@ function App() {
       const until = af?.startsWith('t:') ? Number(af.slice(2)) : 0;
       adFree.current = af === '1' || (until > Date.now());
       adFreeUntil.current = adFree.current && af !== '1' ? until : 0;
-      // The game also learns the platform (iOS has a lighter ad profile), whether this build can show ads at all,
-      // and whether it is the free version with the whole-island unlock (iOS).
+      // The game also learns the platform (iOS sells the whole island, not Ad-free), whether this build can show ads at all,
+      // and whether labs outside the free ones are locked (iOS).
       latestSave.current = save || '{}';
       setBoot(bootScript(latestSave.current));
     })();

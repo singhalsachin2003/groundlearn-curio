@@ -4,15 +4,11 @@ import { withInfoPlist, type ConfigPlugin } from 'expo/config-plugins';
 // Curio Island's AdMob app (singhalsachin2003@gmail.com).
 const ADMOB_APP_ID = 'ca-app-pub-4560268294594538~5396479019';
 
-/** Kidoz's SKAdNetwork id (kid-safe ads on iOS, app/modules/kidoz-ads): the only ad network id the iOS app lists. */
-const KIDOZ_SKADNETWORK = 'v79kvwwj4g.skadnetwork';
-
-/** Removes the Google Mobile Ads keys from the iOS Info.plist (AdMob is Android-only) and leaves
- * Kidoz's SKAdNetwork id as the only one (the AdMob plugin adds Google's long list).
+/** Removes the Google Mobile Ads keys from the iOS Info.plist and the ad network ids the
+ * AdMob plugin adds: ads are Android-only, and the iOS app has none.
  * Registered on the config itself, before the `plugins` list, so its mod runs after theirs. */
 const withoutIosAdMob: ConfigPlugin = c => withInfoPlist(c, mod => {
-  for (const k of ['GADApplicationIdentifier', 'GADDelayAppMeasurementInit', 'NSUserTrackingUsageDescription']) delete mod.modResults[k];
-  mod.modResults.SKAdNetworkItems = [{ SKAdNetworkIdentifier: KIDOZ_SKADNETWORK }];
+  for (const k of ['GADApplicationIdentifier', 'GADDelayAppMeasurementInit', 'NSUserTrackingUsageDescription', 'SKAdNetworkItems']) delete mod.modResults[k];
   return mod;
 });
 

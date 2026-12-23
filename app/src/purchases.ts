@@ -1,21 +1,20 @@
 // The one-time purchase through Google Play Billing (Ad-free) or Apple in-app purchase (the whole island, plus the
 // free 7-day trial), via RevenueCat.
 import Purchases, { PRODUCT_CATEGORY, type CustomerInfo, type PurchasesStoreProduct } from 'react-native-purchases';
-import { CONFIG, trialDaysAt } from './config';
+import { CONFIG } from './config';
 
 let configured = false;
 const entitlement = (info: CustomerInfo) => info.entitlements.active[CONFIG.adFreeEntitlement];
 const owns = (info: CustomerInfo) => !!entitlement(info);
 /** 0 = owned for good (a purchase). Otherwise when a granted promo (a code) ends, in ms: the entitlement has an end date. */
 export const promoEnd = (info: CustomerInfo) => { const e = entitlement(info); return e?.expirationDate ? Date.parse(e.expirationDate) : 0; };
-/** When the free trial ends, from the date the store recorded for the trial "purchase" (0 = never taken). The campaign makes
- * a trial taken during it longer (see CONFIG.campaignUntil). */
+/** When the free trial ends, from the date the store recorded for the trial "purchase" (0 = never taken). */
 export function trialEnd(info: CustomerInfo): number {
   if (!CONFIG.trialProductId) return 0;
   const taken = info.nonSubscriptionTransactions.filter(x => x.productIdentifier === CONFIG.trialProductId).map(x => Date.parse(x.purchaseDate)).filter(n => n > 0);
   if (!taken.length) return 0;
   const first = Math.min(...taken);
-  return first + trialDaysAt(first) * 86_400_000;
+  return first + CONFIG.trialDays * 86_400_000;
 }
 
 /** What the app sells right now: the unlock in RevenueCat's current offering (the sale product during a sale, otherwise
@@ -72,7 +71,7 @@ export async function buyAdFree(): Promise<{ ok: boolean; message?: string; unti
   }
 }
 
-/** Take the free trial (iOS; 7 days, 30 during the campaign). Apple shows its own sheet with the price "Free"; nothing is charged and nothing renews.
+/** Take the free trial (iOS, 7 days). Apple shows its own sheet with the price "Free"; nothing is charged and nothing renews.
  * Resolves with the trial's end as the store recorded it. */
 export async function startTrial(): Promise<{ ok: boolean; end: number; message?: string }> {
   if (!configured || !CONFIG.trialProductId) return { ok: false, end: 0, message: 'The free trial is not set up in this build.' };
@@ -80,7 +79,7 @@ export async function startTrial(): Promise<{ ok: boolean; end: number; message?
     const [product] = await Purchases.getProducts([CONFIG.trialProductId], PRODUCT_CATEGORY.NON_SUBSCRIPTION);
     if (!product) return { ok: false, end: 0, message: 'The free trial is not available right now.' };
     const { customerInfo } = await Purchases.purchaseStoreProduct(product);
-    const end = trialEnd(customerInfo) || Date.now() + trialDaysAt(Date.now()) * 86_400_000;
+    const end = trialEnd(customerInfo) || Date.now() + CONFIG.trialDays * 86_400_000;
     return { ok: true, end };
   } catch (e) {
     const err = e as { userCancelled?: boolean; code?: string };

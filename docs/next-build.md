@@ -1,54 +1,35 @@
 # Next build (iOS 0.2.3 and Android 11)
 
-On `main` since 22 Dec 2026. iOS 0.2.2 is with Apple and Android 0.2.2 (build 10) with Google, so the next upload needs
-`version` 0.2.3 in `app/app.config.ts` (that also starts a new runtime version for updates).
+`version` in `app/app.config.ts` is already 0.2.3 (that also starts a new runtime version for updates).
 
 ## In the build
 
 | Change | iOS | Android | Checked |
 |---|---|---|---|
-| When no ad network has an ad, "Show me" and an asked-for hint play anyway ("No ad right now, so this one is free!"). It still counts toward the 10-a-day limit. Closing an ad early still gives nothing. Hearts and double coins are unchanged | ✓ | ✓ | Browser check: 8 cases (watched, no ad, closed early, × Show me and hint) |
-| SuperAwesome as the second kids-safe network on iOS, asked only when Kidoz has no ad, for both rewarded and full-screen ads | ✓ | – | Type check. The Swift is first compiled by the build |
-| Kidoz on iOS now says whether a full-screen ad is loaded, and tells "no ad" apart from "closed early" (Android already did) | ✓ | – | Build |
-| Full-screen ads may also come when a child starts the next level after finishing one (before, only when leaving a lab), never while a card is open | ✓ | ✓ | Browser check: iOS and Android, 5 steps each, plus Ad-free and the first 3 minutes |
-| iOS full-screen ads use Android's limits: 2.5 minutes apart after a finished level (was 5), up to 8 a session (was 4). Still none in the first 3 minutes, no banner and no double-coins ad on iOS | ✓ | – | Same check |
+| No ads at all: Kidoz and the SuperAwesome backup are removed from the iOS app, with their ad network ids. Hints and "Show me" are free | ✓ | – | `game/tests/locks.py`, `ads_profile.py` |
+| 15 labs free for good, every level of them (`FREE_LABS` in `game/src/labs.ts`); the other labs, and labs added later, are locked. This also applies to families who already have the app | ✓ | – | `game/tests/locks.py` |
+| A 7-day free trial (`curio_trial_7day`) and a one-time unlock (`curio_full_island`, ₹149) in Parent Corner. Whoever bought Remove Ads already owns the unlock | ✓ | – | `game/tests/locks.py` with a stand-in for the store. Try on a phone with a sandbox account |
+| "Have an offer code?" in Parent Corner opens Apple's own sheet; `CURIOGIFT` opens every lab free, for good (500 uses, until 31 Jan 2027) | ✓ | – | `game/tests/promo.py`, `locks.py`. Try on a phone with a sandbox code from the same offer page |
+| When no ad network has an ad, "Show me" and an asked-for hint play anyway ("No ad right now, so this one is free!"). It still counts toward the 10-a-day limit. Closing an ad early still gives nothing. Hearts and double coins are unchanged | – | ✓ | Browser check: 8 cases (watched, no ad, closed early, × Show me and hint) |
+| Full-screen ads may also come when a child starts the next level after finishing one (before, only when leaving a lab), never while a card is open | – | ✓ | Browser check: 5 steps, plus Ad-free and the first 3 minutes |
 | The double-coins offer is skipped when a full-screen ad has just come between levels, so two ads are never stacked | – | ✓ | Code |
 | Promo code box in Parent Corner: `CURIO30` and the single-use codes give 30 days of Ad-free (`supabase/PROMO_CODES.md`) | – | ✓ | `game/tests/promo.py`; server tested live |
-| "Have an offer code?" in Parent Corner opens Apple's own sheet; `CURIOGIFT` gives Remove Ads free, for good (500 uses, until 31 Jan 2027) | ✓ | – | `game/tests/promo.py`. Try on a phone with a sandbox code from the same offer page |
 
-## Why SuperAwesome and not AdMob on iOS
+## Why iOS has no ads
 
-Curio Island is in Apple's Kids Category. Guideline 1.3 allows third-party ads only where every ad creative is reviewed by
-people. Kidoz and SuperAwesome do this; AdMob does not, and Kids Category apps with AdMob get rejected. Leaving the Kids
-Category does not help: an app that was in it must keep meeting its rules. On 22 Dec Kidoz answered every iPhone reward
-request from India with `errorCode: 10404 message: No offers` (no fill), which is what SuperAwesome is for.
+Curio Island is in Apple's Kids Category, where guideline 1.3 allows ads only from networks whose ads are reviewed by
+people, so AdMob is out. Kidoz answered every iPhone request from India with "No offers" on 22 Dec 2026, and there was no
+other stable network. Vrinda chose the 15-free-labs model on 23 Dec 2026. The removed ad code is in git history before that date.
 
-## Before the iOS build: switch SuperAwesome on
+## App Store Connect, together with the iOS build
 
-The code ships with SuperAwesome off (placement ids are 0), so the build works without it.
-
-1. Get a SuperAwesome (AwesomeAds) publisher account: https://www.superawesome.com/ (they ask publishers to get in touch).
-   Add Curio Island (iOS, App Store id 6838385970) and create two placements: a **video** placement (rewarded) and an
-   **interstitial** placement.
-2. Put the two numbers in `app/src/config.ts` → `superAwesome.videoPlacementId` and `interstitialPlacementId`.
-3. Add SuperAwesome's line to `groundlearn.com/app-ads.txt` (their dashboard gives it).
-4. To try a build before the account is live, set `testMode: true` (shows SuperAwesome's test ads) and turn it off again
-   before the App Store build.
-
-The SDK is SuperAwesome 10.2.6. SuperAwesome now ships it only through Swift Package Manager, which an Expo module cannot
-use, so its own prebuilt framework is kept in `app/modules/superawesome-ads/ios/SuperAwesome.xcframework` (checked
-against the SHA-256 in their Package.swift). It declares Other Diagnostic Data, Advertising Data and Performance Data,
-none of it linked or used for tracking. All three are already on the App Store privacy label.
-
-## After the iOS build
-
-1. **App Review notes:** add SuperAwesome next to Kidoz, with its ad standards page
-   (https://www.superawesome.com/superawesome-ad-standards), since Apple asks for each network's documented human review.
-2. **App Store text:** the line about ads names Kidoz only. Once SuperAwesome is live, change it to "a few kid-safe ads
-   from Kidoz and SuperAwesome" (English) and "Kidoz और SuperAwesome के कुछ बच्चों के लिए सुरक्षित विज्ञापन" (Hindi).
-3. **Privacy policy** (groundlearn.com/curio/privacy): add SuperAwesome to the list of ad networks.
-4. **Test on the iPhone:** tap "Show me (ad)" a few times. With no ad from either network, the solution should play with
-   "No ad right now, so this one is free!". Parent Corner → Report a problem shows both networks' reasons.
+1. **In-app purchases:** rename "Remove Ads" (`curio_full_island`) to a name for the whole island, and check that the trial
+   (`curio_trial_7day`, free) is available and named "7-day Trial" (guideline 3.1.1). Keep the product ids.
+2. **RevenueCat:** the current offering must hold `curio_full_island`, not the sale product, for the price to be ₹149.
+3. **App Review notes, App Store text and screenshots:** no ads, 15 free labs, the trial and the one-time unlock.
+4. **Age rating:** answer No to advertising. **App Privacy:** remove the ad rows (`docs/app-store-privacy.md`).
+5. **Privacy policy** (groundlearn.com/curio/privacy): the iPhone section says the app has no ads.
+6. **Test on the iPhone:** a locked lab, the trial, the purchase, Restore purchase, and `CURIOGIFT`.
 
 ---
 
