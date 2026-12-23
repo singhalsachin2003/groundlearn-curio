@@ -8,7 +8,8 @@
 |---|---|---|---|
 | No ads at all: Kidoz and the SuperAwesome backup are removed from the iOS app, with their ad network ids. Hints and "Show me" are free | ✓ | – | `game/tests/locks.py`, `ads_profile.py` |
 | 15 labs free for good, every level of them (`FREE_LABS` in `game/src/labs.ts`); the other labs, and labs added later, are locked. This also applies to families who already have the app | ✓ | – | `game/tests/locks.py` |
-| A 7-day free trial (`curio_trial_7day`) and a one-time unlock (`curio_full_island`, ₹149) in Parent Corner. Whoever bought Remove Ads already owns the unlock | ✓ | – | `game/tests/locks.py` with a stand-in for the store. Try on a phone with a sandbox account |
+| A 7-day free trial (`curio_trial_7day`) and a one-time unlock (`curio_full_island`, "Unlock Everything", ₹149) in Parent Corner. Whoever bought Remove Ads already owns the unlock | ✓ | – | `game/tests/locks.py` with a stand-in for the store. Try on a phone with a sandbox account |
+| Each child's progress report comes with the purchase, not the trial. Until then Parent Corner shows a marked sample report | ✓ | – | `game/tests/locks.py` |
 | "Have an offer code?" in Parent Corner opens Apple's own sheet; `CURIOGIFT` opens every lab free, for good (500 uses, until 31 Jan 2027) | ✓ | – | `game/tests/promo.py`, `locks.py`. Try on a phone with a sandbox code from the same offer page |
 | When no ad network has an ad, "Show me" and an asked-for hint play anyway ("No ad right now, so this one is free!"). It still counts toward the 10-a-day limit. Closing an ad early still gives nothing. Hearts and double coins are unchanged | – | ✓ | Browser check: 8 cases (watched, no ad, closed early, × Show me and hint) |
 | Full-screen ads may also come when a child starts the next level after finishing one (before, only when leaving a lab), never while a card is open | – | ✓ | Browser check: 5 steps, plus Ad-free and the first 3 minutes |
@@ -23,7 +24,7 @@ other stable network. Vrinda chose the 15-free-labs model on 23 Dec 2026. The re
 
 ## App Store Connect, together with the iOS build
 
-1. **In-app purchases:** rename "Remove Ads" (`curio_full_island`) to a name for the whole island, and check that the trial
+1. **In-app purchases:** rename "Remove Ads" (`curio_full_island`) to "Unlock Everything", and check that the trial
    (`curio_trial_7day`, free) is available and named "7-day Trial" (guideline 3.1.1). Keep the product ids.
 2. **RevenueCat:** the current offering must hold `curio_full_island`, not the sale product, for the price to be ₹149.
 3. **App Review notes, App Store text and screenshots:** no ads, 15 free labs, the trial and the one-time unlock.

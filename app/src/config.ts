@@ -25,7 +25,7 @@ export const CONFIG = {
   /** RevenueCat entitlement unlocked by that product. */
   adFreeEntitlement: Platform.OS === 'ios' ? 'full_island' : 'ad_free',
   /** What switches on once that purchase goes through, for messages. */
-  unlockReady: ios ? 'The whole island will open' : 'Ad-free will switch on',
+  unlockReady: ios ? 'Everything will unlock' : 'Ad-free will switch on',
   /** iOS only: the free "7-day Trial", a free non-consumable (App Store guideline 3.1.1 allows time-based trials this way).
    * The store records when it was taken, so the trial cannot restart by reinstalling. Empty on Android. */
   trialProductId: ios ? 'curio_trial_7day' : '',

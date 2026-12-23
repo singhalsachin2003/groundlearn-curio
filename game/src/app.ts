@@ -932,24 +932,35 @@ function gate(then: () => void) {
   setTimeout(() => ($('#gIn') as HTMLInputElement)?.focus(), 50);
 }
 
-function report(p: Profile) {
-  const mine = labsFor(p.band), prog = (l: Lab) => labProgress(l, readSlot(p.id, l.world));
-  const fin = mine.filter(l => prog(l) >= l.progress.total), open = mine.filter(l => labOpen(l.id) && prog(l) < l.progress.total);
+/** The free iOS version shows a sample report; each child's own report comes with the purchase, not with the trial. */
+const reportOpen = () => !locksOn || S.adFree;
+
+/** How far the made-up child in the sample report is in each lab (repeats down the list of labs). */
+const SAMPLE_PROGRESS = [1, 0.5, 1, 0.25, 0];
+
+/** A child's progress report. With `sample`, a made-up child in the same age group, marked as a sample, and the unlock. */
+function report(child: Profile, sample = false) {
+  const p: Profile & { best?: number } = sample ? { ...child, name: t('repSampleName'), avatar: '🦁', levels: {}, quiz: { math: [18, 20], chem: [15, 18], phy: [9, 14] }, best: 9 } : child;
+  const mine = labsFor(p.band), prog = (l: Lab) => sample ? Math.round(l.progress.total * SAMPLE_PROGRESS[mine.indexOf(l) % SAMPLE_PROGRESS.length]) : labProgress(l, readSlot(p.id, l.world));
+  const fin = mine.filter(l => prog(l) >= l.progress.total), open = mine.filter(l => prog(l) < l.progress.total);
+  const levels = sample ? mine.reduce((n, l) => n + (l.progress.kind === 'found' ? 0 : prog(l)), 0) : Object.keys(p.levels).length;
   const subs = (['colour', 'chem', 'phy', 'math', 'bio'] as const).map(s => { const ls = mine.filter(l => l.subject === s); const d = ls.reduce((a, l) => a + Math.min(prog(l), l.progress.total), 0), tot = ls.reduce((a, l) => a + l.progress.total, 0); return { s, n: ls.filter(l => prog(l) >= l.progress.total).length, c: ls.length, f: tot ? d / tot : 0 }; }).filter(x => x.c);
   const quiz = p.quiz || {}, qs = Object.entries(quiz).filter(([, v]) => v[1] >= 3).map(([s, v]) => ({ s, r: v[0] / v[1] })).sort((a, b) => b.r - a.r);
   const qr = Object.values(quiz).reduce((a, v) => a + v[0], 0), qt = Object.values(quiz).reduce((a, v) => a + v[1], 0), pct = qt ? Math.round(100 * qr / qt) : 0;
-  const best = (p as Profile & { best?: number }).best || 0, st = streakOf(p), nm = p.name || t(p.band);
+  const best = p.best || 0, st = sample ? 6 : streakOf(p), nm = p.name || t(p.band);
   const nxt = open.slice(0, 3).map(l => `<li>${l.icon} ${esc(l.name[S.lang])}</li>`).join('');
-  const text = t('repText').replace('{n}', nm).replace('{t}', String(mine.length)).replace('{f}', String(fin.length)).replace('{l}', String(Object.keys(p.levels).length)).replace('{s}', String(st)).replace('{a}', String(pct));
+  const text = t('repText').replace('{n}', nm).replace('{t}', String(mine.length)).replace('{f}', String(fin.length)).replace('{l}', String(levels)).replace('{s}', String(st)).replace('{a}', String(pct));
   sheet('report', `<h2>${p.avatar} ${esc(nm)} · ${t('repTitle')}</h2>
+    ${sample ? `<p class="repsample"><b>${t('repSample')}</b> ${t('repSampleNote')}</p>` : ''}
     <div class="rep">
-      <div class="repgrid"><div><b>${fin.length}/${mine.length}</b><small>${t('repLabs')}</small></div><div><b>${Object.keys(p.levels).length}</b><small>${t('repLevels')}</small></div><div><b>🔥 ${st}</b><small>${t('repStreak')} · ${t('repBest')} ${best}</small></div></div>
+      <div class="repgrid"><div><b>${fin.length}/${mine.length}</b><small>${t('repLabs')}</small></div><div><b>${levels}</b><small>${t('repLevels')}</small></div><div><b>🔥 ${st}</b><small>${t('repStreak')} · ${t('repBest')} ${best}</small></div></div>
       <h3>${t('repSubj')}</h3>${subs.map(x => `<div class="repbar"><span>${t(('subj_' + x.s) as 'subj_math')} <small>${x.n}/${x.c}</small></span><i><u style="width:${Math.round(x.f * 100)}%"></u></i></div>`).join('')}
       <h3>${t('repQuiz')}</h3>${qt ? `<p><b>${pct}%</b> ${t('repRight')} (${qr}/${qt})</p>${qs.length > 1 ? `<p>👍 ${t('repStrong')}: <b>${t(('subj_' + qs[0].s) as 'subj_math')}</b><br>💪 ${t('repPractice')}: <b>${t(('subj_' + qs[qs.length - 1].s) as 'subj_math')}</b></p>` : ''}` : `<p class="muted">${t('repNoQuiz')}</p>`}
-      <h3>${t('repNext')}</h3>${nxt ? `<ul>${nxt}</ul>` : `<p>${t(fin.length < mine.length ? 'repFreeDone' : 'repAllDone')}</p>`}
+      <h3>${t('repNext')}</h3>${nxt ? `<ul>${nxt}</ul>` : `<p>${t('repAllDone')}</p>`}
     </div>
-    <div class="row-btns"><button class="btn" id="repShare">📤 ${t('repShare')}</button><button class="btn primary" id="repBack">${t('close')}</button></div>`);
-  $('#repShare').onclick = () => send({ t: 'share', text });
+    <div class="row-btns">${sample ? `<button class="btn" id="repBack">${t('close')}</button><button class="btn primary" id="repBuy">${t('fullBuy')} · ${priceHtml()}</button>` : `<button class="btn" id="repShare">📤 ${t('repShare')}</button><button class="btn primary" id="repBack">${t('close')}</button>`}</div>`);
+  document.getElementById('repShare')?.addEventListener('click', () => send({ t: 'share', text }));
+  document.getElementById('repBuy')?.addEventListener('click', () => { parentCorner(); emailAsk(); });
   $('#repBack').onclick = () => parentCorner();
 }
 
@@ -1017,7 +1028,7 @@ function parentCorner() {
     const up = nxt && mine.length && done / mine.length >= 0.75 ? `<div class="moveup">🎉 ${t('moveUp')} <button class="btn small" data-up="${p.id}">${t('moveUpGo')}</button></div>` : '';
     return `${up ? '' : ''}<div class="prow"><span class="av">${p.avatar}</span><span class="pt"><b>${esc(p.name || t(p.band))}</b><small>${t('discovered')}: ${found} · ${lv} ${t('levelsDone')} · ${p.coins} ${t('plusCoins')}</small></span>
       <span class="pact"><select data-band-of="${p.id}" aria-label="${t('ageBand')}">${BANDS.map(b => `<option value="${b.id}" ${b.id === p.band ? 'selected' : ''}>${t(b.ages)}</option>`).join('')}</select>
-      <button class="btn small" data-rep="${p.id}">${t('repBtn')}</button>
+      <button class="btn small" data-rep="${p.id}">${t('repBtn')}${reportOpen() ? '' : ' 🔒'}</button>
       <button class="btn small" data-reset="${p.id}">↺ ${t('resetBtn')}</button>
       <button class="btn small" data-rm="${p.id}">${t('remove')}</button></span></div>${up}`;
   }).join('');
@@ -1057,7 +1068,7 @@ function parentCorner() {
   document.querySelectorAll<HTMLElement>('[data-rm]').forEach(b => b.onclick = () => { if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = t('removeConfirm'); b.classList.add('danger'); return; } removeProfile(b.dataset.rm!); if (active()) { hub(); parentCorner(); } else players(); });
   $('#pcRules').onclick = () => rules();
   document.querySelectorAll<HTMLElement>('[data-reset]').forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.reset); if (p) resetAsk(p); });
-  document.querySelectorAll<HTMLElement>('[data-rep]').forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.rep); if (p) report(p); });
+  document.querySelectorAll<HTMLElement>('[data-rep]').forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.rep); if (p) report(p, !reportOpen()); });
   $('#pcPrivacy').onclick = () => send({ t: 'openUrl', url: PRIVACY_URL });
   $('#pcBug').onclick = () => reportProblem();
   $('#pcTell').onclick = () => send({ t: 'share', text: t('tellText') }); // already behind the parent gate
