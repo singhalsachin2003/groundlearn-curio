@@ -2,7 +2,7 @@
 // the parent gate and Parent Corner, and entering or leaving a world.
 import { t, setLang, getLang, type Key } from './i18n';
 import { applyUiScale, uiScale } from './scale';
-import { LABS, COMING, NEW_LABS, WORLD_SAVE_KEY, LEVEL_FIELDS, FOUND_FIELDS, labProgress, type Band, type Lab, type WorldId } from './labs';
+import { LABS, FREE_LABS, COMING, NEW_LABS, WORLD_SAVE_KEY, LEVEL_FIELDS, FOUND_FIELDS, labProgress, type Band, type Lab, type WorldId } from './labs';
 import { S, RULES, active, addProfile, removeProfile, resetProgress, saveShell, readSlot, loadWorldSave, storeWorldSave, regen, msToNextHeart, loseHeart, gainHeart, buyHeart, adHeartsLeft, countAdHeart, addCoins, snapshot, onSave, type Profile } from './state';
 import { send, onNative, inApp, isIOS, isWeb, realAds, adsOn, locksOn, codesOn, offerCodesOn, trialDays } from './native';
 import { startOfflineGuard, refreshOfflineGuard } from './offline';
@@ -15,6 +15,7 @@ import { saveParentEmail, validEmail } from './subscribe';
 import { LICENSES } from './licenses';
 import { HERO, FACTS, factOfDay } from './home';
 import { sfx, type Fx, today, hintUse, hintCounts, markPlayed, streakOf, badgeFor, raiseBadge, STREAK_GIFTS, badgesOf, BADGE_ICON, BADGE_COINS, STICKERS, STICKER_COST, stickersOf, addSticker, confetti, music } from './fun';
+import { labOpen } from './access';
 import { dailyFor, dailyProgress, dailyText, labsFor } from './daily';
 
 export const PRIVACY_URL = 'https://groundlearn.com/curio/privacy';
@@ -37,11 +38,6 @@ let current: { lab: Lab; world: WorldId; pid: string } | null = null;
 const sessionStart = Date.now();
 /** Reward ads may be offered: this build has ads and a grown-up has not turned them off. */
 const rewardsOn = () => adsOn && S.adsForHearts;
-/** Every level is open: not the free version (iOS), or the island is unlocked, or the 7-day trial is running. */
-const unlocked = () => !locksOn || S.adFree || Date.now() < (S.trialEnd || 0);
-/** The Curio of the day's lab is fully open on its day, even in the free version. */
-const openToday = (lab: string) => { const p = active(); return !!p && dailyFor(p)?.lab === lab; };
-const labOpen = (lab: string) => unlocked() || openToday(lab);
 let trialAsked = false;
 let lastLabId = '';
 let lastOut = 0, lastAd = 0, adsShown = 0, levelThisVisit = false, levelSinceBreak = false, bannerMode = 'off', bannerTimer = 0;
@@ -155,19 +151,19 @@ export function start(el: HTMLElement) {
     },
     /** A world's "Back to the island" button, offered once every level of a lab is done. */
     home() { if (current) setTimeout(leaveWorld, 0); },
-    /** A world asks before starting a level (0-based). Returns the level to start: the one asked for, or, in the
-     * free version, the last free level with a friendly lock sheet on top. */
+    /** A world asks before starting a level (0-based). Returns the level to start: the one asked for, or the first with a
+     * friendly lock sheet on top when the lab is locked (only if a trial ends while the child is inside). */
     levelOpen(lab: string, i: number): number {
-      if (i >= RULES.freeLevels && !labOpen(lab)) { lockSheet(lab, 'level'); return RULES.freeLevels - 1; }
+      if (i > 0 && !labOpen(lab)) { lockSheet(lab); return 0; }
       // Starting the next level after finishing one is a natural break: the celebration and the level's question are
       // over. A full-screen ad may come here (same limits as everywhere), never while a sheet is open.
       if (levelSinceBreak && $('#sheet').hidden) { levelSinceBreak = false; maybeInterstitial(true); }
       return i;
     },
-    /** A discovery lab asks before recording a new discovery; `have` = how many it has already. */
-    findOpen(lab: string, have: number): boolean {
-      if (have < RULES.freeFinds || labOpen(lab)) return true;
-      lockSheet(lab, 'found'); return false;
+    /** A discovery lab asks before recording a new discovery. */
+    findOpen(lab: string): boolean {
+      if (labOpen(lab)) return true;
+      lockSheet(lab); return false;
     },
     answer(correct: boolean, lab?: string) {
       const p = active(); if (!p) return;
@@ -294,10 +290,12 @@ function newPlayer() {
   $('#npGo').onclick = () => { if (!band) return; addProfile(($('#npName') as HTMLInputElement).value, avatar, band); hub(); };
 }
 
+/** Open labs first, so a child on the free version meets what they can play before what is locked. */
+const openFirst = (labs: Lab[]) => [...labs].sort((a, b) => +labOpen(b.id) - +labOpen(a.id));
 function labCard(lab: Lab, p: Profile) {
   const save = readSlot(p.id, lab.world), n = labProgress(lab, save), tot = lab.progress.total;
-  const locked = locksOn && n < tot && n >= (lab.progress.kind === 'found' ? RULES.freeFinds : RULES.freeLevels) && !labOpen(lab.id);
-  const tag = n >= tot ? `<span class="tag done" aria-label="${t('labDone')}">⭐</span>` : locked ? `<span class="tag lock" aria-label="${t('lockTag')}">🔒</span>` : !n && NEW_LABS.has(lab.id) ? `<span class="tag new">${t('labNew')}</span>` : '';
+  const locked = !labOpen(lab.id);
+  const tag = locked ? `<span class="tag lock" aria-label="${t('lockTag')}">🔒</span>` : n >= tot ? `<span class="tag done" aria-label="${t('labDone')}">⭐</span>` : !n && NEW_LABS.has(lab.id) ? `<span class="tag new">${t('labNew')}</span>` : '';
   return `<button class="lab s-${lab.subject}${n >= tot ? ' complete' : ''}" data-lab="${lab.id}">${tag}
     <span class="ic">${lab.icon}</span><b>${esc(nm(lab.name))}</b><small>${esc(nm(lab.blurb))}</small>
     <span class="bar"><i style="width:${Math.round(100 * n / tot)}%"></i></span><span class="cnt">${n}/${tot} ${lab.progress.kind === 'found' ? t('found') : t('levelsDone')}</span></button>`;
@@ -318,7 +316,7 @@ function weekId() { const d = new Date(), mon = new Date(d.getFullYear(), d.getM
 const isWeekend = () => { const d = new Date().getDay(); return d === 0 || d === 6; };
 /** This weekend's mystery lab: the same lab all weekend, picked from the ones the player has not finished. */
 function mysteryLab(p: Profile): Lab | null {
-  const all = labsFor(p.band), open = all.filter(l => labProgress(l, readSlot(p.id, l.world)) < l.progress.total), pool = open.length ? open : all; if (!pool.length) return null;
+  const all = labsFor(p.band).filter(l => labOpen(l.id)), open = all.filter(l => labProgress(l, readSlot(p.id, l.world)) < l.progress.total), pool = open.length ? open : all; if (!pool.length) return null;
   let h = 0; for (const ch of weekId() + p.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return pool[h % pool.length];
 }
@@ -374,6 +372,8 @@ function buddySay(text: string, mood: Mood = 'happy', ms = 6500) {
 }
 function nextGrowthLine(p: Profile) {
   const st = growthStage(p); if (st >= GROWTH.length) return t('buddyAllGrown');
+  // Free version with every open lab finished: cheer, rather than ask for labs that are locked.
+  if (labsFor(p.band).filter(l => labOpen(l.id)).every(l => labProgress(l, readSlot(p.id, l.world)) >= l.progress.total)) return t('buddyC1');
   const n = growthNeeds(p)[st] - labsFinished(p), thing = t(('grow_' + GROWTH[st]) as Key);
   return t(n === 1 ? 'buddyNext1' : 'buddyNext').replace('{n}', String(n)).replace('{thing}', thing);
 }
@@ -580,7 +580,7 @@ function zoneStates(p: Profile): ZoneState[] {
 function zoneSheet(z: ZoneId) {
   const p = active(); if (!p) return;
   const labs = zoneLabs(p, z), soon = COMING[p.band].filter(c => ZONE_OF[c.subject] === z);
-  sheet('zone', `<h2>${t(z)}</h2><div class="labs in-sheet">${labs.map(l => labCard(l, p)).join('')}${soon.map(soonCard).join('')}</div>
+  sheet('zone', `<h2>${t(z)}</h2><div class="labs in-sheet">${openFirst(labs).map(l => labCard(l, p)).join('')}${soon.map(soonCard).join('')}</div>
     <div class="row-btns"><button class="btn primary" data-close>${t('close')}</button></div>`);
   $('.sheet').querySelectorAll<HTMLElement>('[data-lab]').forEach(b => b.onclick = () => { closeSheet(); enterWorld(LABS.find(l => l.id === b.dataset.lab)!); });
 }
@@ -593,7 +593,7 @@ function allWorkshops() {
     const labs = mine.filter(l => l.subject === sj), soon = COMING[p.band].filter(c => c.subject === sj); if (!labs.length && !soon.length) return '';
     const fin = labs.filter(l => labProgress(l, readSlot(p.id, l.world)) >= l.progress.total).length;
     return `<h3 class="subjhead s-${sj}"><span>${SUBJ_ICON[sj]} ${t(('subj_' + sj) as Key)}</span><small>${fin}/${labs.length} ⭐</small></h3>
-      <div class="labs in-sheet">${labs.map(l => labCard(l, p)).join('')}${soon.map(soonCard).join('')}</div>`;
+      <div class="labs in-sheet">${openFirst(labs).map(l => labCard(l, p)).join('')}${soon.map(soonCard).join('')}</div>`;
   }).join('');
   sheet('all', `<h2>${t('allWorkshops')}</h2>${body}<div class="row-btns"><button class="btn primary" data-close>${t('close')}</button></div>`);
   $('.sheet').querySelectorAll<HTMLElement>('[data-lab]').forEach(b => b.onclick = () => { closeSheet(); enterWorld(LABS.find(l => l.id === b.dataset.lab)!); });
@@ -616,6 +616,7 @@ let opening = false;
 /** Open a lab. Its world page may still be downloading on the web, so wait for it first. */
 function enterWorld(lab: Lab) {
   if (!active() || opening || current) return;
+  if (!labOpen(lab.id)) { lockSheet(lab.id); return; }
   opening = true;
   loadWorld(lab.world).then(
     () => { opening = false; openWorld(lab); },
@@ -782,16 +783,14 @@ function outOfHearts() {
   };
 }
 
-/** The free version's friendly stop. The child can replay the free levels (or keep exploring), go back to the
- * island, or fetch a grown-up; the unlock itself is only behind the parent gate. */
-function lockSheet(labId: string, kind: 'level' | 'found') {
+/** The free version's friendly stop when a child taps a locked lab. They can pick another lab or fetch a grown-up; the
+ * trial and the unlock are only behind the parent gate. */
+function lockSheet(labId: string) {
   if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'lock') return;
   const lab = LABS.find(l => l.id === labId), name = lab ? `${lab.icon} ${nm(lab.name)}` : '';
-  const body = (kind === 'level' ? t('lockBody') : t('lockFound').replace('{n}', String(RULES.freeFinds))).replace('{lab}', esc(name));
-  sheet('lock', `<div class="big-ic">🔒</div><h2>${t('lockTitle')}</h2><p>${body}</p><p class="muted">⭐ ${t('lockDaily')}</p>
-    <div class="col-btns"><button class="btn primary" data-close>${t(kind === 'level' ? 'lockReplay' : 'keepExploring')}</button>
-      <button class="btn" id="lkBack">${t('lockIsland')}</button><button class="btn" id="lkAsk">👪 ${t('grownUps')}</button></div>`);
-  $('#lkBack').onclick = () => { closeSheet(); leaveWorld(); };
+  sheet('lock', `<div class="big-ic">🔒</div><h2>${t('lockTitle')}</h2><p>${t('lockBody').replace('{lab}', esc(name))}</p>
+    <div class="col-btns"><button class="btn primary" id="lkBack">${t('lockOther')}</button><button class="btn" id="lkAsk">👪 ${t('grownUps')}</button></div>`);
+  $('#lkBack').onclick = () => { closeSheet(); if (current) leaveWorld(); allWorkshops(); };
   $('#lkAsk').onclick = () => gate(parentCorner);
 }
 
@@ -804,8 +803,8 @@ function fullSection() {
     : end ? `<p class="muted">${t('trialOver')}</p>`
     : `<p class="muted">${tn('trialNote').replace('{price}', priceHtml())}</p><div class="row-btns left"><button class="btn" id="pcTrial">${tn('trialStart')}</button></div>`;
   return `<section><h3>${t('fullTitle')}</h3>${S.adFree ? `<p>${t('fullOwned')}</p>`
-    : `<p class="muted">${t('fullFree')}</p>${trial}<p class="muted">${t('fullNote')}</p><div class="row-btns left"><button class="btn primary" id="pcBuy">${t('fullBuy')} · ${priceHtml()}</button></div>`}
-    <button class="link" id="pcRestore">${t('restore')}</button></section>`;
+    : `<p class="muted">${t('fullFree').replace('{n}', String(FREE_LABS.size))}</p>${trial}<p class="muted">${t('fullNote')}</p><div class="row-btns left"><button class="btn primary" id="pcBuy">${t('fullBuy')} · ${priceHtml()}</button></div>`}
+    <button class="link" id="pcRestore">${t('restore')}</button>${offerCodesOn && !S.adFree ? ` <button class="link" id="pcOffer">${t('offerCodeBtn')}</button>` : ''}</section>`;
 }
 
 /** Out of free hints today: offer a short ad, or keep trying. Opt-in only; closing the sheet changes nothing. */
@@ -909,7 +908,7 @@ function rules(first = false) {
     .replace('{ok}', String(RULES.coins.correct)).replace('{daily}', String(RULES.coins.daily)).replace('{max}', String(RULES.maxHearts)).replace('{min}', String(RULES.refillMin))
     .replace('{cost}', String(RULES.heartCost)).replace('{ads}', String(RULES.adHeartsPerDay));
   sheet('rules', `<h2>${t('rulesTitle')}</h2>
-    <div class="rulelist"><p><i class="coin" aria-hidden="true"></i> ${f('rulesCoins')}</p><p>❤️ ${f('rulesHearts')}</p><p>💔 ${f('rulesBuy')}</p><p class="muted">👪 ${f('rulesGrown')}</p></div>
+    <div class="rulelist"><p><i class="coin" aria-hidden="true"></i> ${f('rulesCoins')}</p><p>❤️ ${f('rulesHearts')}</p><p>💔 ${f(adsOn ? 'rulesBuy' : 'rulesBuyNoAds')}</p><p class="muted">👪 ${f(adsOn ? 'rulesGrown' : 'rulesGrownNoAds')}</p></div>
     <div class="row-btns"><button class="btn primary" id="ruOk">${t('gotIt')}</button></div>`);
   $('#ruOk').onclick = () => { if (first || !S.seenRules) { S.seenRules = true; saveShell(); } closeSheet(); };
   if (first) { S.seenRules = true; saveShell(); }
@@ -933,24 +932,35 @@ function gate(then: () => void) {
   setTimeout(() => ($('#gIn') as HTMLInputElement)?.focus(), 50);
 }
 
-function report(p: Profile) {
-  const mine = labsFor(p.band), prog = (l: Lab) => labProgress(l, readSlot(p.id, l.world));
+/** The free iOS version shows a sample report; each child's own report comes with the purchase, not with the trial. */
+const reportOpen = () => !locksOn || S.adFree;
+
+/** How far the made-up child in the sample report is in each lab (repeats down the list of labs). */
+const SAMPLE_PROGRESS = [1, 0.5, 1, 0.25, 0];
+
+/** A child's progress report. With `sample`, a made-up child in the same age group, marked as a sample, and the unlock. */
+function report(child: Profile, sample = false) {
+  const p: Profile & { best?: number } = sample ? { ...child, name: t('repSampleName'), avatar: '🦁', levels: {}, quiz: { math: [18, 20], chem: [15, 18], phy: [9, 14] }, best: 9 } : child;
+  const mine = labsFor(p.band), prog = (l: Lab) => sample ? Math.round(l.progress.total * SAMPLE_PROGRESS[mine.indexOf(l) % SAMPLE_PROGRESS.length]) : labProgress(l, readSlot(p.id, l.world));
   const fin = mine.filter(l => prog(l) >= l.progress.total), open = mine.filter(l => prog(l) < l.progress.total);
+  const levels = sample ? mine.reduce((n, l) => n + (l.progress.kind === 'found' ? 0 : prog(l)), 0) : Object.keys(p.levels).length;
   const subs = (['colour', 'chem', 'phy', 'math', 'bio'] as const).map(s => { const ls = mine.filter(l => l.subject === s); const d = ls.reduce((a, l) => a + Math.min(prog(l), l.progress.total), 0), tot = ls.reduce((a, l) => a + l.progress.total, 0); return { s, n: ls.filter(l => prog(l) >= l.progress.total).length, c: ls.length, f: tot ? d / tot : 0 }; }).filter(x => x.c);
   const quiz = p.quiz || {}, qs = Object.entries(quiz).filter(([, v]) => v[1] >= 3).map(([s, v]) => ({ s, r: v[0] / v[1] })).sort((a, b) => b.r - a.r);
   const qr = Object.values(quiz).reduce((a, v) => a + v[0], 0), qt = Object.values(quiz).reduce((a, v) => a + v[1], 0), pct = qt ? Math.round(100 * qr / qt) : 0;
-  const best = (p as Profile & { best?: number }).best || 0, st = streakOf(p), nm = p.name || t(p.band);
+  const best = p.best || 0, st = sample ? 6 : streakOf(p), nm = p.name || t(p.band);
   const nxt = open.slice(0, 3).map(l => `<li>${l.icon} ${esc(l.name[S.lang])}</li>`).join('');
-  const text = t('repText').replace('{n}', nm).replace('{t}', String(mine.length)).replace('{f}', String(fin.length)).replace('{l}', String(Object.keys(p.levels).length)).replace('{s}', String(st)).replace('{a}', String(pct));
+  const text = t('repText').replace('{n}', nm).replace('{t}', String(mine.length)).replace('{f}', String(fin.length)).replace('{l}', String(levels)).replace('{s}', String(st)).replace('{a}', String(pct));
   sheet('report', `<h2>${p.avatar} ${esc(nm)} · ${t('repTitle')}</h2>
+    ${sample ? `<p class="repsample"><b>${t('repSample')}</b> ${t('repSampleNote')}</p>` : ''}
     <div class="rep">
-      <div class="repgrid"><div><b>${fin.length}/${mine.length}</b><small>${t('repLabs')}</small></div><div><b>${Object.keys(p.levels).length}</b><small>${t('repLevels')}</small></div><div><b>🔥 ${st}</b><small>${t('repStreak')} · ${t('repBest')} ${best}</small></div></div>
+      <div class="repgrid"><div><b>${fin.length}/${mine.length}</b><small>${t('repLabs')}</small></div><div><b>${levels}</b><small>${t('repLevels')}</small></div><div><b>🔥 ${st}</b><small>${t('repStreak')} · ${t('repBest')} ${best}</small></div></div>
       <h3>${t('repSubj')}</h3>${subs.map(x => `<div class="repbar"><span>${t(('subj_' + x.s) as 'subj_math')} <small>${x.n}/${x.c}</small></span><i><u style="width:${Math.round(x.f * 100)}%"></u></i></div>`).join('')}
       <h3>${t('repQuiz')}</h3>${qt ? `<p><b>${pct}%</b> ${t('repRight')} (${qr}/${qt})</p>${qs.length > 1 ? `<p>👍 ${t('repStrong')}: <b>${t(('subj_' + qs[0].s) as 'subj_math')}</b><br>💪 ${t('repPractice')}: <b>${t(('subj_' + qs[qs.length - 1].s) as 'subj_math')}</b></p>` : ''}` : `<p class="muted">${t('repNoQuiz')}</p>`}
       <h3>${t('repNext')}</h3>${nxt ? `<ul>${nxt}</ul>` : `<p>${t('repAllDone')}</p>`}
     </div>
-    <div class="row-btns"><button class="btn" id="repShare">📤 ${t('repShare')}</button><button class="btn primary" id="repBack">${t('close')}</button></div>`);
-  $('#repShare').onclick = () => send({ t: 'share', text });
+    <div class="row-btns">${sample ? `<button class="btn" id="repBack">${t('close')}</button><button class="btn primary" id="repBuy">${t('fullBuy')} · ${priceHtml()}</button>` : `<button class="btn" id="repShare">📤 ${t('repShare')}</button><button class="btn primary" id="repBack">${t('close')}</button>`}</div>`);
+  document.getElementById('repShare')?.addEventListener('click', () => send({ t: 'share', text }));
+  document.getElementById('repBuy')?.addEventListener('click', () => { parentCorner(); emailAsk(); });
   $('#repBack').onclick = () => parentCorner();
 }
 
@@ -1018,7 +1028,7 @@ function parentCorner() {
     const up = nxt && mine.length && done / mine.length >= 0.75 ? `<div class="moveup">🎉 ${t('moveUp')} <button class="btn small" data-up="${p.id}">${t('moveUpGo')}</button></div>` : '';
     return `${up ? '' : ''}<div class="prow"><span class="av">${p.avatar}</span><span class="pt"><b>${esc(p.name || t(p.band))}</b><small>${t('discovered')}: ${found} · ${lv} ${t('levelsDone')} · ${p.coins} ${t('plusCoins')}</small></span>
       <span class="pact"><select data-band-of="${p.id}" aria-label="${t('ageBand')}">${BANDS.map(b => `<option value="${b.id}" ${b.id === p.band ? 'selected' : ''}>${t(b.ages)}</option>`).join('')}</select>
-      <button class="btn small" data-rep="${p.id}">${t('repBtn')}</button>
+      <button class="btn small" data-rep="${p.id}">${t('repBtn')}${reportOpen() ? '' : ' 🔒'}</button>
       <button class="btn small" data-reset="${p.id}">↺ ${t('resetBtn')}</button>
       <button class="btn small" data-rm="${p.id}">${t('remove')}</button></span></div>${up}`;
   }).join('');
@@ -1058,7 +1068,7 @@ function parentCorner() {
   document.querySelectorAll<HTMLElement>('[data-rm]').forEach(b => b.onclick = () => { if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = t('removeConfirm'); b.classList.add('danger'); return; } removeProfile(b.dataset.rm!); if (active()) { hub(); parentCorner(); } else players(); });
   $('#pcRules').onclick = () => rules();
   document.querySelectorAll<HTMLElement>('[data-reset]').forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.reset); if (p) resetAsk(p); });
-  document.querySelectorAll<HTMLElement>('[data-rep]').forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.rep); if (p) report(p); });
+  document.querySelectorAll<HTMLElement>('[data-rep]').forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.rep); if (p) report(p, !reportOpen()); });
   $('#pcPrivacy').onclick = () => send({ t: 'openUrl', url: PRIVACY_URL });
   $('#pcBug').onclick = () => reportProblem();
   $('#pcTell').onclick = () => send({ t: 'share', text: t('tellText') }); // already behind the parent gate

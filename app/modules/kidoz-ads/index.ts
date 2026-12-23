@@ -1,5 +1,5 @@
-// Kidoz ads on iPhone and iPad (./ios) and Android (./android, tried before AdMob). Missing in builds without the
-// native module (Expo Go, the web), where this is null and the app falls back to AdMob on Android or shows no ads.
+// Kidoz ads on Android (./android), tried before AdMob. Missing in builds without the native module (iOS, Expo Go, the
+// web), where this is null and Android falls back to AdMob. The iOS app has no ads.
 import { requireOptionalNativeModule } from 'expo';
 
 export interface KidozAdsModule {

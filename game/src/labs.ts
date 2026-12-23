@@ -91,6 +91,14 @@ export const NEW_LABS = new Set(['mix', 'states', 'float', 'count', 'home', 'mag
 
 /** The labs a player can open: every lab except the ones held back as "coming soon". */
 export const LABS: Lab[] = ALL_LABS.filter(l => !l.soon);
+/** The 15 labs that stay free on iPhone and iPad (see access.ts): one per subject for each age band, with Colour Studio
+ * shared by all three. Every lab in the store screenshots is one of these. */
+export const FREE_LABS = new Set([
+  'colour',
+  'mix', 'fizz', 'seesaw', 'count', 'baby', // Explorer
+  'atom', 'mirror', 'coins', 'shapes', 'chain', // Tinkerer
+  'forge', 'launch', 'nets', 'body', // Inventor
+]);
 /** Labs that are built but held back to keep the excitement going: two per age band, shown as "coming soon" cards
  * in the lab lists. To release one, delete its `soon: true` above. They stay out of LABS, so the daily pick, the
  * lab gates, the web lab pages and the sitemap never see them. */

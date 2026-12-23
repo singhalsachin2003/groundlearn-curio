@@ -1,8 +1,5 @@
 {
-  "platforms": ["apple", "android"],
-  "apple": {
-    "modules": ["KidozAdsModule"]
-  },
+  "platforms": ["android"],
   "android": {
     "modules": ["com.groundlearn.kidozads.KidozAdsModule"]
   }

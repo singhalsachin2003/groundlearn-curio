@@ -7,7 +7,7 @@ Set up 22 Dec 2026. All campaign codes end **31 Jan 2027** (Cornerstone's Androi
 
 | App | Android | iPhone |
 |---|---|---|
-| **Curio Island** | `CURIO30` = 30 days Ad-free (up to 1000 phones), plus 25 single-use `CUR-…` codes. Enter in Parent Corner → "Have a code?" | `CURIOGIFT` = free **permanent** Remove Ads, 500 redemptions, first-time buyers. **Live** by link; the "Have an offer code?" button in Parent Corner comes with 0.2.3. (No 30-day trial: the iOS free version is switched off.) |
+| **Curio Island** | `CURIO30` = 30 days Ad-free (up to 1000 phones), plus 25 single-use `CUR-…` codes. Enter in Parent Corner → "Have a code?" | `CURIOGIFT` = free **permanent** unlock of the whole island (every lab), 500 redemptions, first-time buyers. **Live** by link; the "Have an offer code?" button in Parent Corner comes with 0.2.3. (From 0.2.3 the iOS app has 15 free labs and no ads; the code opens the rest.) |
 | **LogiCubed** | `LOGICUBED30` = 30 days ad-free (up to 1000 phones), plus 25 single-use `LGC-…` codes. Enter on the Remove Ads screen → "Have a code?" **Needs the next build/update.** | `LOGICUBEDGIFT` = free **permanent** Remove Ads, 500 redemptions, first-time buyers. Redeem by link, or (after the next build) the "Have an offer code?" button on the Remove Ads screen. |
 | **OTC Learn** | `OTCLAUNCH` = 30 days full access. **Live** (update published 22 Dec, Android 1.4.0). | `OTCLEARNGIFT` = free **permanent** unlock, 500 redemptions. **Live.** |
 | **Cornerstone** | `CORNERSTONE30` = 30 days full access, valid to 30 Jun 2027. **Live** (in builds 1.3.1). | `CORNERSTONEGIFT` = free **permanent** unlock, 500 redemptions. **Live.** |
