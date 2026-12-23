@@ -37,8 +37,4 @@ export const CONFIG = {
   offerCodesOn: ios,
   redeemUrl: 'https://sdomtcctsxtynglmxriu.supabase.co/functions/v1/promo-redeem',
   redeemKey: 'sb_publishable_ehjKPBQNhkFnBVRCawIjAA_vLyVADVI', // the same public key as the parent-email form
-  /** Android only: Kidoz, the kids-certified ad network, tried before AdMob (both are on Google Play's Families
-   * self-certified ads SDK list). Publisher 15962 is GroundLearn's account at accounts.kidoz.net; the token is the SDK
-   * token from that account's page, and ships in the app like Kidoz's own sample. */
-  kidoz: Platform.OS === 'android' ? { publisherId: '15962', securityToken: 'ELBXRBIS0XTApV7MVI9RQsHl1dnsqwHV' } : null,
 };

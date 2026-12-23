@@ -977,7 +977,7 @@ function adFreeSection() {
 }
 
 const SUPPORT_EMAIL = 'support@groundlearn.com';
-/** The ad network's reason the last chosen ad did not come (iPhone only), added to problem reports. */
+/** The ad network's reason the last chosen ad did not come (Android), added to problem reports. */
 let lastAdWhy = '';
 const BUG_KINDS = ['bugUnclear', 'bugStuck', 'bugRestart', 'bugLooks', 'bugWrong', 'bugOther'] as const;
 /** "Report a problem" (grown-ups only): builds an email to support with what happened, the lab and a little app
