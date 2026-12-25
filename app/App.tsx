@@ -1,7 +1,7 @@
 // Curio Island: a thin native shell around the game, which runs in a full-screen WebView.
 // The shell keeps saves, shows ads, sells the Ad-free upgrade and handles the back button.
 import { useCallback, useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
-import { AppState, BackHandler, Linking, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, KeyboardAvoidingView, Linking, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { StatusBar } from 'expo-status-bar';
@@ -184,6 +184,10 @@ function App() {
     <SafeAreaProvider>
       <StatusBar hidden />
       <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
+        {/* Android draws edge to edge, so the window no longer shrinks for the keyboard, and it covered the grown-up
+            question. This gives the game the space above the keyboard. The banner stays outside, under the keyboard,
+            so it takes none of that space. iOS scrolls the page itself. */}
+        <KeyboardAvoidingView style={styles.root} behavior="padding" enabled={Platform.OS === 'android'}>
         {boot && (
           <GameView
             key={gen}
@@ -207,6 +211,7 @@ function App() {
           />
         )}
         {!boot && <View style={styles.root} />}
+        </KeyboardAvoidingView>
         {banner !== 'off' && (() => { const B = bannerView()?.default; return B ? <B adOn={banner === 'ad' && !adCover} /> : null; })()}
       </SafeAreaView>
     </SafeAreaProvider>
