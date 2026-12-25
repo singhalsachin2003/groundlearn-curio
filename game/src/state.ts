@@ -1,6 +1,7 @@
 // Shell state: players, coins and hearts, settings, and the per-player copies of each
 // world's save. Everything the app must keep lives under keys that start with "gl:",
 // which the native app mirrors to its own storage.
+import { dayKey } from './dates';
 import type { Band, WorldId } from './labs';
 import { WORLD_SAVE_KEY } from './labs';
 import type { Lang } from './i18n';
@@ -189,7 +190,7 @@ export function buyHeart(p: Profile): boolean {
   if (p.coins < RULES.heartCost || p.hearts >= RULES.maxHearts) return false;
   p.coins -= RULES.heartCost; gainHeart(p); return true;
 }
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayKey();
 export function adHeartsLeft(p: Profile) { return p.adDay === today() ? Math.max(0, RULES.adHeartsPerDay - p.adCount) : RULES.adHeartsPerDay; }
 export function countAdHeart(p: Profile) { if (p.adDay !== today()) { p.adDay = today(); p.adCount = 0; } p.adCount++; saveShell(); }
 

@@ -4,7 +4,8 @@
 // by itself once the internet is back. Ad-free players, and builds without ads, are never limited.
 //
 // The connection check fetches a tiny file from groundlearn.com. Nothing about the player is
-// sent: it is a plain request for a public file, the same as opening the website.
+// sent: it is a plain request for a public file, the same as opening the website. Where the limit
+// does not apply (Ad-free, or no ads as on iOS) the check is not made at all.
 import { S, saveShell, RULES } from './state';
 import { today } from './fun';
 import { t } from './i18n';
@@ -39,6 +40,7 @@ async function check(): Promise<boolean> {
 
 async function recheck() {
   if (checking) return;
+  if (!applies()) { online = navigator.onLine !== false; render(); return; }
   checking = true; lastCheck = Date.now();
   const was = online; online = await check(); checking = false;
   if (online && !was) { noticed = false; warned = false; }
@@ -91,4 +93,4 @@ export function startOfflineGuard(when: () => boolean, toast: (msg: string) => v
 }
 
 /** Re-evaluate at once (e.g. after Ad-free is bought). */
-export function refreshOfflineGuard() { render(); }
+export function refreshOfflineGuard() { recheck(); }

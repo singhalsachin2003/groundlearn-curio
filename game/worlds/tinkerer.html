@@ -354,6 +354,7 @@ window.__tries = { miss, budget }; // test hook
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
 function textSprite(text, worldH, fill, stroke) {
+  if (window.curioTR) text = curioTR.label(text); // Curio app: Hindi
   const fs = 64, pad = 18, c = document.createElement('canvas'), g = c.getContext('2d');
   g.font = `800 ${fs}px ${FONT}`; const tw = Math.ceil(g.measureText(text).width) + pad * 2;
   c.width = tw; c.height = fs + pad * 2; g.font = `800 ${fs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -992,7 +993,7 @@ games.coord = (function () {
       g.strokeStyle = '#26283a'; g.lineWidth = 6; g.beginPath(); g.moveTo(px(0), py(0)); g.lineTo(px(9.5), py(0)); g.moveTo(px(0), py(0)); g.lineTo(px(0), py(9.5)); g.stroke();
       g.fillStyle = '#26283a'; g.font = `700 36px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (let i = 0; i < CG; i++) { g.fillText(String(i), px(i), py(0) + 38); g.fillText(String(i), px(0) - 38, py(i)); }
-      g.font = `800 44px ${FONT}`; g.fillStyle = '#d4492f'; g.fillText('across →', px(8), py(0) + 86); g.save(); g.translate(px(0) - 86, py(7.4)); g.rotate(-Math.PI / 2); g.fillText('up →', 0, 0); g.restore();
+      g.font = `800 44px ${FONT}`; g.fillStyle = '#d4492f'; const w_ = k => window.curioTR ? curioTR.label(k) : k; g.fillText(w_('across →'), px(8), py(0) + 86); g.save(); g.translate(px(0) - 86, py(7.4)); g.rotate(-Math.PI / 2); g.fillText(w_('up →'), 0, 0); g.restore();
     })
   }));
   board.position.set(4.5, 4.5, 0); scene.add(board);
@@ -1225,6 +1226,7 @@ games.chain = (function () {
   const SX = -2.2, TX = 2.3, GAP = 1.45, TS = 1.25;
 
   function tokenTex(em, name, ghost) {
+    if (window.curioTR) name = curioTR.label(name); // Curio app: Hindi
     return canvasTex(256, 256, (g, w) => {
       g.fillStyle = ghost ? 'rgba(255,255,255,.10)' : '#fbf8f1'; const r = 36; g.beginPath(); g.moveTo(r, 8); g.arcTo(w - 8, 8, w - 8, w - 8, r); g.arcTo(w - 8, w - 8, 8, w - 8, r); g.arcTo(8, w - 8, 8, 8, r); g.arcTo(8, 8, w - 8, 8, r); g.closePath(); g.fill();
       g.lineWidth = 8; g.strokeStyle = ghost ? 'rgba(255,255,255,.5)' : '#26283a'; if (ghost) g.setLineDash([18, 14]); g.stroke(); g.setLineDash([]);
@@ -1332,7 +1334,8 @@ function fit() {
   renderer.setSize(w, h, false);
   // Curio: phones in landscape put the cards beside the bench (worlds.ts), so the scene uses the full height below the app's top bar.
   const side = matchMedia('(orientation:landscape) and (max-height:520px)').matches;
-  const top = side ? 62 : $('hudTop').getBoundingClientRect().bottom + 6, bottom = side ? 8 : h - $('hudBottom').getBoundingClientRect().top + 6;
+  const row = side && document.querySelector('.dock:not([hidden]) > .tool-row:last-child'); // the buttons under the scene
+  const top = side ? 62 : $('hudTop').getBoundingClientRect().bottom + 6, bottom = side ? (row ? h - row.getBoundingClientRect().top + 6 : 8) : h - $('hudBottom').getBoundingClientRect().top + 6;
   if (side) document.documentElement.style.setProperty('--mtop', Math.round($('hudTop').getBoundingClientRect().bottom) + 'px'); // the controls fill the space under the mission card
   Object.values(games).forEach(g => g.fit(w, h, top, bottom));
 }

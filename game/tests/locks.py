@@ -9,7 +9,7 @@ fails = []
 def check(c, m):
     print(('ok · ' if c else 'FAIL · ') + m)
     if not c: fails.append(m)
-TODAY = "new Date().toISOString().slice(0,10)"
+TODAY = "new Date().toLocaleDateString('en-CA')"
 
 async def setup(b, locks, band='inventor'):
     pg = await b.new_page(viewport={'width': 430, 'height': 900})

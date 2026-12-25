@@ -101,7 +101,7 @@ h2{font-family:var(--f-display);font-weight:800;font-size:21px;line-height:1.2}
 /* ---------- sheets ---------- */
 .sheet-wrap{position:fixed;inset:0;z-index:50;background:rgba(8,10,24,.6);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(var(--bot) + 16px)}
 @media (min-width:700px){ .sheet-wrap{align-items:center} }
-.sheet{background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 rgba(0,0,0,.5);width:100%;max-width:520px;max-height:calc(100% - var(--top) - 8px);overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:10px}
+.sheet{color-scheme:light;background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 rgba(0,0,0,.5);width:100%;max-width:520px;max-height:calc(100% - var(--top) - 8px);overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:10px}
 .sheet p{line-height:1.45}
 .sheet .muted{color:var(--muted)}
 .big-ic{font-size:40px;text-align:center;letter-spacing:2px}
@@ -178,7 +178,7 @@ h2{font-family:var(--f-display);font-weight:800;font-size:21px;line-height:1.2}
 .center-t{text-align:center}
 
 .rulelist{display:grid;gap:10px;text-align:left}.rulelist p{margin:0;font-size:15px;line-height:1.45}.rulelist .coin{display:inline-block;vertical-align:-3px;margin-right:2px}
-.exsteps{text-align:left;margin:8px 0;padding-left:22px;display:grid;gap:8px;font-size:15px;line-height:1.45}.hubfoot,.topbar{pointer-events:none}.hubfoot>*,.topbar>*{pointer-events:auto}.hrules{flex:1 1 100%;text-align:center;font-size:13px;padding:2px}
+.exsteps{text-align:left;margin:8px 0;padding-left:22px;display:grid;gap:8px;font-size:15px;line-height:1.45}.hubfoot,.topbar{pointer-events:none}.hubfoot>*,.topbar>*{pointer-events:auto}
 .moveup{background:#fff4cf;border:2px solid var(--ink);border-radius:12px;padding:8px 10px;margin:4px 0 8px;display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:600;font-size:14px}
 
 .logo small.by{margin-top:6px;font-size:13px}
@@ -236,7 +236,7 @@ h2{font-family:var(--f-display);font-weight:800;font-size:21px;line-height:1.2}
 .topbar .pill,.topbar .btn{min-height:44px}
 .topbar button.pill{min-width:44px;justify-content:center}
 /* small text links get a full-size tap area */
-.hrules,.homefoot .link,#factNext{min-height:44px;padding:0 10px;display:inline-flex;align-items:center}
+.homefoot .link,#factNext{min-height:44px;padding:0 10px;display:inline-flex;align-items:center}
 /* lab cards: "New" ribbon, finished star, and subject headings in the All workshops list */
 .lab .tag{position:absolute;top:12px;right:10px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 9px;border:2px solid var(--ink)}
 .lab .tag.new{background:#ffe14d;color:var(--ink);transform:rotate(6deg);animation:tagpulse 1.8s ease-in-out infinite}
@@ -253,7 +253,7 @@ s.was{text-decoration-thickness:2px;opacity:.7;font-weight:600;margin-right:2px}
 @media (prefers-reduced-motion:reduce){.lab .tag.new{animation:none}}
 /* hub: music on/off beside "How to play" */
 .hubrow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%}
-.hmusic{min-height:44px;font-weight:700;font-size:14px;cursor:pointer}
+.hmusic,.hrules{min-height:44px;font-weight:700;font-size:14px;cursor:pointer}
 .hmusic[aria-pressed="false"]{opacity:.8}
 /* ---------- Sheru the lion, his speech bubble and the daily chest ---------- */
 .mascot{display:block;width:100%;height:100%;overflow:visible}

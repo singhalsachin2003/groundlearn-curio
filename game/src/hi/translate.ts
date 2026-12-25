@@ -2,26 +2,26 @@
 // are translated as whole strings; buttons, labels and status lines are translated
 // text node by text node as the lab writes them. Anything without an entry stays English.
 import { HI_TEXT, HI_UI, HI_UI2 } from './inventor';
+import { HI_MORE, HI_NAMES, MORE_PIECES, MORE_WHOLE } from './inventor_more';
 
-export interface Translator { text(s: string): string; meta(s: string): string; observe(doc: Document): void }
+export interface Translator { text(s: string): string; meta(s: string): string; /** One label drawn in the 3D scene. */ label(s: string): string; observe(doc: Document): void }
 
 const META: Record<string, string> = { Mission: 'मिशन', Level: 'लेवल', Puzzle: 'पहेली', Experiment: 'प्रयोग', Graph: 'ग्राफ़', Circuit: 'परिपथ', Machine: 'मशीन' };
 const EL: Record<string, string> = { Hydrogen: 'हाइड्रोजन', Carbon: 'कार्बन', Nitrogen: 'नाइट्रोजन', Oxygen: 'ऑक्सीजन', Sulfur: 'सल्फ़र', Chlorine: 'क्लोरीन' };
-const UI: Record<string, string> = Object.assign({}, HI_UI2, HI_UI, {"Circuit diagram": "परिपथ आरेख", "📐 Diagram": "📐 आरेख", "🔦 Picture only": "🔦 सिर्फ़ चित्र", "force × distance = force × distance": "बल × दूरी = बल × दूरी", "effort = load ÷ rope sections": "प्रयास = भार ÷ रस्सी के हिस्से", "work going up = work along the ramp": "ऊपर उठाने का कार्य = ढलान पर किया गया कार्य", "grass → deer → tiger": "घास → हिरण → बाघ", "This forest runs on a simple predator–prey model (Lotka–Volterra). Real forests have many more species and links.": "यह जंगल शिकारी–शिकार के एक सरल मॉडल (लोटका–वोल्टेरा) पर चलता है। असली जंगलों में कहीं ज़्यादा प्रजातियाँ और रिश्ते होते हैं।", "This board uses 1.5 V cells. Never experiment with mains electricity from a wall socket.": "यह बोर्ड 1.5 V के सेल इस्तेमाल करता है। दीवार के सॉकेट की बिजली से कभी प्रयोग मत करना।", "Real balls slow down in air, so real shots land a little shorter.": "असली गेंदें हवा में धीमी हो जाती हैं, इसलिए असली फेंक थोड़ी कम दूर गिरती है।", "angle of incidence = angle of reflection": "आपतन कोण = परावर्तन कोण", "Lines like this describe anything that changes at a steady rate, like a taxi fare: a fixed starting charge (c) plus the same amount for every kilometre (m).": "ऐसी रेखाएँ किसी भी स्थिर दर से बदलने वाली चीज़ को दिखाती हैं, जैसे टैक्सी का किराया: तय शुरुआती रक़म (c) और हर किलोमीटर के लिए उतनी ही रक़म (m)।", "Each net is drawn once, however you turn or flip it.": "हर जाल एक बार बनाया गया है, चाहे तुम उसे कैसे भी घुमाओ या पलटो।", "Net journal": "जाल डायरी"});
+const UI: Record<string, string> = Object.assign({}, HI_NAMES, HI_MORE, HI_UI2, HI_UI, {"Circuit diagram": "परिपथ आरेख", "📐 Diagram": "📐 आरेख", "🔦 Picture only": "🔦 सिर्फ़ चित्र", "force × distance = force × distance": "बल × दूरी = बल × दूरी", "effort = load ÷ rope sections": "प्रयास = भार ÷ रस्सी के हिस्से", "work going up = work along the ramp": "ऊपर उठाने का कार्य = ढलान पर किया गया कार्य", "grass → deer → tiger": "घास → हिरण → बाघ", "This forest runs on a simple predator–prey model (Lotka–Volterra). Real forests have many more species and links.": "यह जंगल शिकारी–शिकार के एक सरल मॉडल (लोटका–वोल्टेरा) पर चलता है। असली जंगलों में कहीं ज़्यादा प्रजातियाँ और रिश्ते होते हैं।", "This board uses 1.5 V cells. Never experiment with mains electricity from a wall socket.": "यह बोर्ड 1.5 V के सेल इस्तेमाल करता है। दीवार के सॉकेट की बिजली से कभी प्रयोग मत करना।", "Real balls slow down in air, so real shots land a little shorter.": "असली गेंदें हवा में धीमी हो जाती हैं, इसलिए असली फेंक थोड़ी कम दूर गिरती है।", "angle of incidence = angle of reflection": "आपतन कोण = परावर्तन कोण", "Lines like this describe anything that changes at a steady rate, like a taxi fare: a fixed starting charge (c) plus the same amount for every kilometre (m).": "ऐसी रेखाएँ किसी भी स्थिर दर से बदलने वाली चीज़ को दिखाती हैं, जैसे टैक्सी का किराया: तय शुरुआती रक़म (c) और हर किलोमीटर के लिए उतनी ही रक़म (m)।", "Each net is drawn once, however you turn or flip it.": "हर जाल एक बार बनाया गया है, चाहे तुम उसे कैसे भी घुमाओ या पलटो।", "Net journal": "जाल डायरी"});
 
 /** Whole-node patterns for lines the labs build from numbers. */
 const WHOLE: [RegExp, string | ((...m: string[]) => string)][] = [
+  ...MORE_WHOLE,
   [/^(Mission|Level|Puzzle|Experiment|Graph|Circuit|Machine) (\d+) complete$/, (_m, w, n) => `${META[w]} ${n} पूरा`],
   [/^(Hydrogen|Carbon|Nitrogen|Oxygen|Sulfur|Chlorine) already has all (\d) of its bonds?\.$/, (_m, e, n) => `${EL[e]} के सारे ${n} बंध पहले से भरे हैं।`],
-  [/^(.+) is already in the beaker\.$/, '$1 पहले से बीकर में है।'],
-  [/^(.+): you have found this one\.$/, '$1: यह तुम पहले ही खोज चुके हो।'],
+  [/^(.+): you have found this one\.$/, (_m, n) => `${UI[n] || n}: यह तुम पहले ही खोज चुके हो।`],
   [/^Not found yet$/, 'अभी नहीं मिला'], [/^Bonus$/, 'बोनस'],
   [/^Your pH chart · (\d+) of (\d+)$/, 'तुम्हारा pH चार्ट · $2 में से $1'],
   [/^(\d+)° works\. Now find a different angle that also lands there\.$/, '$1° काम करता है। अब एक अलग कोण ढूँढो जो वहीं गिरे।'],
   [/^That is close to (-?\d+)°\. Find an angle at least 10° away from it\.$/, 'यह $1° के बहुत पास है। उससे कम से कम 10° अलग कोण ढूँढो।'],
   [/^Mirror (\d+)$/, 'दर्पण $1'],
   [/^Bulb (\w+):$/, 'बल्ब $1:'],
-  [/^Tap a glowing gap to place the (.+)\.$/, 'चमकती खाली जगह को छूकर यह लगाओ: $1।'],
   [/^Closed switch: (.+) A flows$/, 'बंद स्विच: $1 A बहती है'], [/^Open switch: 0 A$/, 'खुला स्विच: 0 A'],
   [/^Each bulb gets about (.+) V, half the cell’s voltage$/, 'हर बल्ब को लगभग $1 V मिलते हैं, सेल की आधी वोल्टता'],
   [/^Each bulb gets the full (.+) V$/, 'हर बल्ब को पूरे $1 V मिलते हैं'],
@@ -49,6 +49,7 @@ const WHOLE: [RegExp, string | ((...m: string[]) => string)][] = [
 ];
 /** Pieces inside longer lines (readouts built from several parts). */
 const PIECES: [RegExp, string | ((...m: string[]) => string)][] = [
+  ...MORE_PIECES,
   [/^(Hydrogen|Carbon|Nitrogen|Oxygen|Sulfur|Chlorine) · (\d) of (\d) bonds? used/, (_m, e, a, b) => `${EL[e]} · ${b} में से ${a} बंध इस्तेमाल`],
   [/\. Add an atom below to bond it here, or tap another atom\./, '। यहाँ जोड़ने के लिए नीचे से कोई परमाणु डालो, या किसी दूसरे परमाणु को छुओ।'],
   [/\. Full: tap another atom to select it\./, '। भरा हुआ: दूसरा परमाणु चुनने के लिए उसे छुओ।'],
@@ -61,7 +62,7 @@ const PIECES: [RegExp, string | ((...m: string[]) => string)][] = [
   [/^Hit the wall $/, 'दीवार से टकराई: '], [/^ up\. The wall is (\d+) m tall\.$/, ' ऊँचाई पर। दीवार $1 m ऊँची है।'],
   [/^Hit the side of the ledge $/, 'कगार के किनारे से टकराई: '], [/^ up\. Come down onto the top\.$/, ' ऊँचाई पर। ऊपर उतरो।'],
   [/^ is at $/, ' का कोण: '], [/^\. Tap a silver mirror to select it, then turn it\. Tapping it again also turns it\.$/, '। किसी चाँदी जैसे दर्पण को छूकर चुनो, फिर घुमाओ। दोबारा छूने से भी वह घूमता है।'],
-  [/^Current from the cell: $/, 'सेल से धारा: '],
+  [/^Current from the cell:\s*$/, 'सेल से धारा: '],
   [/^Rock side $/, 'चट्टान की तरफ़ '], [/^ · your side $/, ' · तुम्हारी तरफ़ '], [/^ · push needed $/, ' · ज़रूरी धक्का '], [/ \(you have (\d+) N\)/, ' (तुम्हारे पास $1 N)'],
   [/^Asha: $/, 'आशा: '], [/^ · Ravi: $/, ' · रवि: '],
   [/^ hold the load · each pulls $/, ' भार उठाते हैं · हर एक पर '], [/ · to lift 1 m you pull $/, ' · 1 m उठाने के लिए तुम खींचते हो '], [/^ of rope$/, ' रस्सी'],
@@ -73,6 +74,19 @@ const PIECES: [RegExp, string | ((...m: string[]) => string)][] = [
   [/ in the air\./, ' हवा में।'], [/^Shot (\d+)\.$/, 'शॉट $1।'], [/^Shots: (\d+)$/, 'शॉट: $1'],
   [/^Earth · /, 'धरती · '], [/^Moon · /, 'चाँद · '], [/^Mars · /, 'मंगल · '],
 ];
+
+/** Several known lines joined into one ("Oxygen delivered. Urea filtered out."). Undefined unless every part is known. */
+function lines(t: string): string | undefined {
+  const parts = t.split('. '); if (parts.length < 2) return undefined;
+  const done: string[] = [];
+  for (let i = 0; i < parts.length;) {
+    let j = parts.length, hit: string | undefined;
+    for (; j > i && !hit; j--) hit = UI[parts.slice(i, j).join('. ') + (j < parts.length ? '.' : '')];
+    if (!hit) return undefined;
+    done.push(hit); i = j + 1;
+  }
+  return done.join(' ');
+}
 
 export function makeTranslator(): Translator {
   const map = new Map(HI_TEXT);
@@ -99,7 +113,10 @@ export function makeTranslator(): Translator {
       const m1 = t.match(/^Your strength: (\d+) N$/); if (m1) out = `तुम्हारी ताक़त: ${m1[1]} N`;
       const m2 = t.match(/^Nets found (\d+)\/11$/); if (m2) out = `मिले जाल ${m2[1]}/11`;
     }
-    if (!out) for (const [re, rep] of WHOLE) if (re.test(t)) { out = t.replace(re, rep as string); break; }
+    if (!out) for (const [re, rep] of WHOLE) if (re.test(t)) { const v = t.replace(re, rep as string); if (v !== t) { out = v; break; } }
+    if (!out) out = lines(t);
+    // A reading joined on with a dot ("… to add it. · 25°C"): translate what stands beside the dot.
+    if (!out) { const m = t.match(/^(· )?(.+?)( ·)?$/), core = m && (m[1] || m[3]) ? ui(m[2]) : null; if (core) out = (m![1] || '') + core + (m![3] || ''); }
     if (out && out !== t) return raw.replace(t, out);
     // pieces work on the raw node so the spaces between parts are kept
     let v = raw;
@@ -122,5 +139,5 @@ export function makeTranslator(): Translator {
     };
     if (doc.body) start(); else doc.addEventListener('DOMContentLoaded', start);
   }
-  return { text, meta, observe };
+  return { text, meta, label: s => ui(s) ?? s, observe };
 }

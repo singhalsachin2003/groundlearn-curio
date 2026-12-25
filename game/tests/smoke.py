@@ -53,7 +53,7 @@ async def run_vp(b, name, w, h):
     await shot('1-players')
     await pg.click('#pAdd'); await pg.fill('#npName', 'Manan'); await pg.click('[data-band="inventor"]'); await pg.click('#npGo')
     await pg.wait_for_selector('.hub3d'); await pg.wait_for_timeout(800); await shot('2-hub')
-    await pg.evaluate("(() => { const p = window.__shell.active(); p.daily = { day: new Date().toISOString().slice(0, 10), lab: 'nets', done: false }; })()")
+    await pg.evaluate("(() => { const p = window.__shell.active(); p.daily = { day: new Date().toLocaleDateString('en-CA'), lab: 'nets', done: false }; })()")
     # Enter Cube Nets and fold the cross: first level done + first net found.
     await pg.click('#hAll', force=True); await pg.wait_for_selector('.sheet [data-lab="nets"]'); await shot('2b-all'); await pg.click('.sheet [data-lab="nets"]'); await pg.wait_for_timeout(2500); check(await dismiss(pg), 'worked example shows on first visit'); await shot('3-nets')
     fr = pg.frame_locator('.world-frame')

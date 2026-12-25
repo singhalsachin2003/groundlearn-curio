@@ -5,6 +5,7 @@ import { applyUiScale, uiScale } from './scale';
 import { LABS, FREE_LABS, COMING, NEW_LABS, WORLD_SAVE_KEY, LEVEL_FIELDS, FOUND_FIELDS, labProgress, type Band, type Lab, type WorldId } from './labs';
 import { S, RULES, active, addProfile, removeProfile, resetProgress, saveShell, readSlot, loadWorldSave, storeWorldSave, regen, msToNextHeart, loseHeart, gainHeart, buyHeart, adHeartsLeft, countAdHeart, addCoins, snapshot, onSave, type Profile } from './state';
 import { send, onNative, inApp, isIOS, isWeb, realAds, adsOn, locksOn, codesOn, offerCodesOn, trialDays } from './native';
+import { fixCanvasText } from './canvasText';
 import { startOfflineGuard, refreshOfflineGuard } from './offline';
 import { mountWorld, unmountWorld, worldDialogOpen, worldEscape, setWorldLang, loadWorld, preloadWorlds } from './worlds';
 import { mascot, chestSvg, setOutfit, MASCOT, WEAR, type Mood } from './mascot';
@@ -58,7 +59,7 @@ const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-re
 
 /* =================================================================== boot */
 export function start(el: HTMLElement) {
-  applyUiScale(); window.addEventListener('resize', applyUiScale);
+  fixCanvasText(window); applyUiScale(); window.addEventListener('resize', applyUiScale);
   root = el; if (isWeb) webLanguage(); setLang(S.lang);
   root.innerHTML = `
     <div id="islandHost" class="island-host" hidden></div>
@@ -66,16 +67,18 @@ export function start(el: HTMLElement) {
     <div id="world" class="world" hidden>
       <div id="worldHost" class="world-host"></div>
       <div class="worldbar">
-        <button class="pill back" id="wBack" aria-label="${t('back')}">‹ <span id="wBackTxt">${t('island')}</span></button>
+        <button class="pill back" id="wBack" >‹ <span id="wBackTxt"></span></button>
         <span class="wlab" id="wLab"></span>
         <span class="grow"></span>
-        <button class="pill" id="wHelp" aria-label="${t('example')}">?<span class="long"> ${t('example')}</span></button>
+        <button class="pill" id="wHelp">?<span class="long" id="wHelpTxt"></span></button>
         <button class="pill coins" id="wCoins"></button>
         <button class="pill hearts" id="wHearts"></button>
       </div>
     </div>
     <div id="toasts" class="toasts" aria-live="polite"></div>
     <div id="sheet" class="sheet-wrap" hidden><div class="sheet" role="dialog" aria-modal="true"></div></div>`;
+  // iOS reports a rotation before it has laid the page out again, so also refit once the screen has really changed size.
+  if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(fitIsland)).observe($('#screen'));
   $('#wBack').onclick = () => leaveWorld();
   // On the web each lab world is its own file: fetch them quietly once the island is up.
   setTimeout(preloadWorlds, 2500);
@@ -276,18 +279,21 @@ function newPlayer() {
     <section class="center form">
       <h1>${t('newPlayer')}</h1>
       <label class="lbl" for="npName">${t('name')}</label>
-      <input id="npName" class="input" maxlength="20" autocomplete="off" placeholder="${t('namePh')}">
+      <input id="npName" class="input" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="${t('namePh')}">
       <div class="lbl">${t('pickAvatar')}</div>
       <div class="avatars">${AVATARS.map(a => `<button class="avbtn" data-av="${a}" aria-pressed="${a === avatar}">${a}</button>`).join('')}</div>
       <div class="lbl">${t('pickBand')}</div>
       <div class="bands">${BANDS.map(b => `<button class="band" data-band="${b.id}" aria-pressed="false"><span>${b.icon}</span><b>${t(b.ages)}</b><small>${t(b.name)}</small></button>`).join('')}</div>
-      <div class="row-btns">${S.profiles.length ? `<button class="btn" id="npCancel">${t('cancel')}</button>` : ''}<button class="btn primary" id="npGo" disabled>${t('start')}</button></div>
+      <div class="row-btns"><button class="btn" id="npCancel">${t(S.profiles.length ? 'cancel' : 'back')}</button><button class="btn primary" id="npGo" disabled>${t('start')}</button></div>
     </section>`;
+  const name = $('#npName') as HTMLInputElement, hideKeys = () => name.blur(); // the keyboard covers the buttons below
   const sync = () => { ($('#npGo') as HTMLButtonElement).disabled = !band; };
-  document.querySelectorAll<HTMLElement>('[data-av]').forEach(b => b.onclick = () => { avatar = b.dataset.av!; document.querySelectorAll('[data-av]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
-  document.querySelectorAll<HTMLElement>('[data-band]').forEach(b => b.onclick = () => { band = b.dataset.band as Band; document.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); sync(); });
-  const c = document.getElementById('npCancel'); if (c) c.onclick = () => players();
-  $('#npGo').onclick = () => { if (!band) return; addProfile(($('#npName') as HTMLInputElement).value, avatar, band); hub(); };
+  document.querySelectorAll<HTMLElement>('[data-av]').forEach(b => b.onclick = () => { hideKeys(); avatar = b.dataset.av!; document.querySelectorAll('[data-av]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+  document.querySelectorAll<HTMLElement>('[data-band]').forEach(b => b.onclick = () => { hideKeys(); band = b.dataset.band as Band; document.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); sync(); });
+  $('#npCancel').onclick = () => players();
+  const go = () => { if (!band) return; addProfile(name.value, avatar, band); hub(); };
+  $('#npGo').onclick = go;
+  name.onkeydown = e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); hideKeys(); go(); };
 }
 
 /** Open labs first, so a child on the free version meets what they can play before what is locked. */
@@ -482,7 +488,7 @@ function hub() {
         </div>
         ${daily}
         <button class="btn" id="hAll">🗺️ ${t('allWorkshops')}</button>
-        <div class="hubrow"><button class="link hrules" id="hRules">ℹ️ ${t('rulesBtn')}</button>
+        <div class="hubrow"><button class="pill hrules" id="hRules">ℹ️ ${t('rulesBtn')}</button>
           ${canFullscreen() ? `<button class="pill hfull" id="hFull" aria-label="${t('fullScreen')}">⛶</button>` : ''}
           <button class="pill hmusic" id="hMusic" aria-pressed="${S.sound && S.music !== false}" aria-label="${t('musicLbl')}">${S.sound && S.music !== false ? '🎵' : '🔇'} ${t(S.sound && S.music !== false ? 'musicOn' : 'musicOff')}</button></div>
       </div>
@@ -632,7 +638,9 @@ function openWorld(lab: Lab) {
   loadWorldSave(p.id, lab.world, patch);
   current = { lab, world: lab.world, pid: p.id }; missesThisVisit = 0; lastLabId = lab.id;
   $('#wLab').textContent = `${lab.icon} ${nm(lab.name)}`;
-  $('#wBackTxt').textContent = t('island');
+  // set each time, as the language can change between labs
+  $('#wBackTxt').textContent = t('island'); $('#wBack').setAttribute('aria-label', t('back'));
+  $('#wHelpTxt').textContent = ' ' + t('example'); $('#wHelp').setAttribute('aria-label', t('example'));
   $('#world').hidden = false; $('#screen').hidden = true; showIsland(false);
   setWorldLang(S.lang);
   frame = mountWorld($('#worldHost'), lab.world);
@@ -652,18 +660,20 @@ function example(lab: Lab, first = false) {
 }
 
 /** First visit to a lab: after the worked example, make the lab's controls glow for a few seconds and say where they are,
- * because on a phone they sit at the bottom of the screen, far from the task at the top. */
+ * because on a phone they sit at the bottom of the screen, far from the task at the top (beside the picture when it is on its side). */
 function pointControls() {
   const d = frame?.contentDocument; if (!d || !current) return;
-  const el = d.querySelector<HTMLElement>('.hud-bottom .dock:not([hidden]), .hud-bottom .mixbar, #ctrl, #tray');
-  if (!el || !el.getBoundingClientRect().height) return;
+  // a lab with nothing in its tray (its controls are on the picture) gets no tip
+  const el = [...d.querySelectorAll<HTMLElement>('.hud-bottom .dock:not([hidden]), .hud-bottom .mixbar, #ctrl, #tray')].find(x => x.childElementCount && x.getBoundingClientRect().height);
+  if (!el) return;
   if (!d.getElementById('curio-point-css')) {
     const st = d.createElement('style'); st.id = 'curio-point-css';
     st.textContent = '.curio-point{animation:curio-point .9s ease-in-out 5;border-radius:18px}@keyframes curio-point{0%,100%{box-shadow:0 0 0 0 rgba(255,210,63,0)}50%{box-shadow:0 0 0 6px rgba(255,210,63,.95),0 0 26px 8px rgba(255,210,63,.6)}}@media (prefers-reduced-motion:reduce){.curio-point{animation:none;box-shadow:0 0 0 5px #ffd23f}}';
     d.head.appendChild(st);
   }
   el.classList.add('curio-point'); setTimeout(() => el.classList.remove('curio-point'), 4800);
-  toast(`👇 ${t('controlsHere')}`);
+  const r = el.getBoundingClientRect(), W = d.documentElement.clientWidth, side = r.width < W * 0.6 && (r.left > W * 0.4 || r.right < W * 0.6);
+  toast(side ? `${r.left > W * 0.4 ? '👉' : '👈'} ${t('controlsSide')}` : `👇 ${t('controlsHere')}`);
 }
 
 function leaveWorld() {
