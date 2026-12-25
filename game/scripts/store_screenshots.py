@@ -1,6 +1,7 @@
 """App Store screenshots for Curio Island: iPhone 6.9" (1320x2868) and iPad 13" (2752x2064 landscape).
 Run after `npm run build`: python3 -I scripts/store_screenshots.py <out-dir> iphone,ipad   (Play: a-phone,a-tab7,a-tab10)
 Add `picks` as a third argument to take only the eight store scenes, already named for the store folders.
+Add `us` as well for the American set (American English, US coins and dollar prices).
 Then copy them into app/store/screenshots-ios/{iphone,ipad}/ (see the README there). On iOS "All workshops" shows the free
 version, with its locks, and `iap-review` is Parent Corner with the trial and the unlock."""
 import sys, pathlib, asyncio, json
@@ -13,6 +14,9 @@ DEV = {'iphone': (440, 956, 3), 'ipad': (1376, 1032, 2),
 
 PICKS = {'hub': '01-hub', 'forge': '02-forge', 'colour': '03-colour', 'body': '04-body', 'launch': '05-launch', 'mirror': '06-mirror', 'fizz': '07-fizz', 'all': '08-all', 'iap-review': 'iap-review'}
 ONLY = PICKS if 'picks' in sys.argv[3:] else None
+US = 'us' in sys.argv[3:]
+PLACE = {'locale': 'en-US', 'timezone_id': 'America/New_York'} if US else {'locale': 'en-GB', 'timezone_id': 'Asia/Kolkata'}
+PRICE = '$4.99' if US else '₹149'
 
 async def profile(pg, band, name):
     await pg.click('#pAdd'); await pg.fill('#npName', name); await pg.click(f'[data-band="{band}"]'); await pg.click('#npGo')
@@ -53,7 +57,7 @@ async def back(pg):
 
 async def run(b, dev):
     w, h, s = DEV[dev]
-    pg = await b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=s, has_touch=True)
+    pg = await b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=s, has_touch=True, **PLACE)
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.add_init_script("window.__CURIO_PLATFORM = 'android'; window.__CURIO_ADS = false; window.__CURIO_LOCKS = false;" if dev.startswith('a-') else "window.__CURIO_PLATFORM = 'ios'; window.__CURIO_ADS = false; window.__CURIO_LOCKS = true; window.__CURIO_CODES = false; window.__CURIO_OFFER_CODES = true;")
     await pg.route('https://curio.test/', lambda r: r.fulfill(body=DIST, content_type='text/html'))
@@ -66,7 +70,7 @@ async def run(b, dev):
     # iOS: the store scenes are the free version (all eight use free labs); the full set is unlocked, to reach every lab.
     owned = not (ios and ONLY)
     await profile(pg, 'inventor', 'Alex'); await seed(pg, 'launch' if ios else 'circuit', owned); await shot('hub')
-    if ios: await pg.evaluate("window.curioNative.receive({ t: 'adFree', value: false, price: '₹149' })"); await pg.evaluate("window.__shell.hub()"); await pg.wait_for_timeout(500)
+    if ios: await pg.evaluate(f"window.curioNative.receive({{ t: 'adFree', value: false, price: '{PRICE}' }})"); await pg.evaluate("window.__shell.hub()"); await pg.wait_for_timeout(500)
     await pg.evaluate("document.getElementById('hAll').click()"); await pg.wait_for_timeout(700)
     if ONLY: await pg.evaluate("(() => { const c = document.querySelector('.sheet [data-lab=\"launch\"]'); let n = c; while (n && !n.previousElementSibling) n = n.parentElement; const h = c.parentElement.previousElementSibling || n; h.scrollIntoView({ block: 'start' }); })()"); await pg.wait_for_timeout(300)  # start at Physics: no 'coming soon' cards there
     await shot('all'); await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
