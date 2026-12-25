@@ -1,6 +1,7 @@
 // The Curio of the day: one island resident asks for one thing in one lab. It is done
 // the next time the player finishes a new level, wins a new star or makes a new
 // discovery in that lab, today. No streaks and no penalty for skipping a day.
+import { dayKey } from './dates';
 import { LABS, labProgress, type Band, type Lab } from './labs';
 import { labOpen } from './access';
 import { readSlot, saveShell, addCoins, RULES, type Profile } from './state';
@@ -79,8 +80,7 @@ const ASK: Record<string, { en: string; hi: string }> = {
   cell: { en: 'Can you finish a new cell or germ puzzle?', hi: 'क्या तुम कोशिका या जीवाणु की नई पहेली पूरी कर सकते हो?' },
 };
 
-/** The player's own calendar day (not UTC), so the ask changes at their midnight. */
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const today = () => dayKey();
 /** How many recent asks to avoid repeating. */
 const MEMORY = 7;
 function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }

@@ -1,12 +1,12 @@
 // Small things that make the island feel alive: a play streak, subject badges, a sticker
 // book to spend coins on, confetti for finished levels and gentle music on the hub.
 import type { Profile } from './state';
+import { dayKey } from './dates';
 
-export const today = () => new Date().toISOString().slice(0, 10);
-const yesterday = () => new Date(Date.now() - 864e5).toISOString().slice(0, 10);
-const dayBefore = () => new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
-/** One missed day never breaks a streak: it only ends after two days away. */
-const alive = (d?: string) => d === today() || d === yesterday() || d === dayBefore();
+export const today = () => dayKey();
+/** One missed day never breaks a streak: it only ends after two days away. A day "ahead" also counts: older versions
+ * saved the UTC day, and a player who flies west gets the same date twice. */
+const alive = (d?: string) => !!d && d >= dayKey(2);
 
 type Extra = Profile & { streak?: number; best?: number; lastDay?: string; badges?: Record<string, number>; stickers?: string[] };
 

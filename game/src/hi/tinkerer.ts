@@ -11,7 +11,7 @@ const look = (s: string) => D.get(s.trim()) ?? s;
 const PAT: [RegExp, (...m: string[]) => string][] = [
   [/^Molecule (\d+) built$/, (_m, a) => `अणु ${a} बन गया`], [/^Molecule (\d+) of (\d+)$/, (_m, a, b) => `अणु ${a} / ${b}`],
   [/^Found (\d+)\/(\d+)$/, (_m, a, b) => `मिले ${a}/${b}`], [/^New discovery! (\d+) of (\d+)$/, (_m, a, b) => `नई खोज! ${b} में से ${a}`],
-  [/^Discovery (\d+) of (\d+)$/, (_m, a, b) => `खोज ${a} / ${b}`], [/^All (\d+) found$/, (_m, a) => `सारे ${a} मिल गए`],
+  [/^Discovery (\d+) of (\d+)$/, (_m, a, b) => `खोज ${a} / ${b}`], [/^(\d+) found$/, (_m, a) => `${a} मिले`], [/^All (\d+) found$/, (_m, a) => `सारे ${a} मिल गए`],
   [/^Mirrors left: (\d+)$/, (_m, a) => `बचे दर्पण: ${a}`],
   [/^Level (\d+) complete$/, (_m, a) => `स्तर ${a} पूरा`], [/^Level (\d+) of (\d+)$/, (_m, a, b) => `स्तर ${a} / ${b}`], [/^Level (\d+)$/, (_m, a) => `स्तर ${a}`],
   [/^Picture (\d+) complete$/, (_m, a) => `चित्र ${a} पूरा`], [/^Picture (\d+) of (\d+)$/, (_m, a, b) => `चित्र ${a} / ${b}`],
@@ -25,7 +25,7 @@ const PAT: [RegExp, (...m: string[]) => string][] = [
   [/^(\d+) purple and (\d+) white\. Not quite\. Try other parents\.$/, (_m, a, b) => `${a} बैंगनी और ${b} सफ़ेद। बिल्कुल नहीं। दूसरे माता-पिता आज़माओ।`],
   [/^(\d+) purple$/, (_m, a) => `${a} बैंगनी`], [/^(\d+) white$/, (_m, a) => `${a} सफ़ेद`],
   [/^(\d+) across$/, (_m, a) => `${a} आड़े`], [/^(\d+) up$/, (_m, a) => `${a} ऊपर`], [/^(\d+) of (\d+)$/, (_m, a, b) => `${b} में से ${a}`],
-  [/^A food chain for (.+)$/, (_m, a) => `खाद्य शृंखला: ${look(a)}`], [/^You drew (.+)!$/, (_m, a) => `तुमने बनाया: ${look(a)}!`],
+  [/^A food chain for (.+)$/, (_m, a) => `खाद्य शृंखला: ${look(a)}`], [/^(\S+) is (.+)!$/, (_m, f, a) => `${f} यानी ${look(a)}!`], [/^You drew (.+)!$/, (_m, a) => `तुमने बनाया: ${look(a)}!`],
   [/^That is (.+), (.+)\. A real molecule! This puzzle wants (.+)\.$/, (_m, a, f, w) => `यह ${look(a)} है, ${f}। असली अणु! यह पहेली ${w} माँग रही है।`],
   [/^All hands are full, but that is not (.+)\. Try Undo\.$/, (_m, a) => `सारे हाथ भरे हैं, पर यह ${a} नहीं है। पीछे जाओ दबाओ।`],
   [/^You picked (\d+) across and (\d+) up\. Look at the numbers again\.$/, (_m, a, b) => `तुमने ${a} आड़े और ${b} ऊपर चुना। संख्याएँ फिर देखो।`],
@@ -35,7 +35,10 @@ const PAT: [RegExp, (...m: string[]) => string][] = [
   [/^You have (\d+) so far\.$/, (_m, a) => `अब तक ${a} हाथ भरे हैं।`],
   [/^Who eats the (.+)\?$/, (_m, a) => `${look(a[0].toUpperCase() + a.slice(1))} को कौन खाता है?`],
   [/^(\d+) hands? (?:is|are) still reaching\.$/, (_m, a) => `${a} हाथ अब भी ख़ाली हैं।`],
-  [/^(\d+) purple$/, (_m, a) => `${a} बैंगनी`],
+  // a food chain, with or without pictures: "☀️ → 🌱 Grass → 🐇 Rabbit"
+  [/^.+ → .+$/, m => m.split(' → ').map(s => s.replace(/[A-Z].*$/, look)).join(' → ')],
+  // an animal or plant named inside a sentence, in small letters
+  [/^[a-z][a-z ]+$/, m => look(m[0].toUpperCase() + m.slice(1)).replace(/^[A-Z].*/, m)],
 ];
 
 function piece(raw: string): string | null {
@@ -75,5 +78,5 @@ export function makeTinkererTranslator() {
     };
     if (doc.body) start(); else doc.addEventListener('DOMContentLoaded', start);
   }
-  return { observe, text: (s: string) => D.get(s.trim()) ?? s, meta: (s: string) => piece(s) ?? s };
+  return { observe, text: (s: string) => D.get(s.trim()) ?? s, meta: (s: string) => piece(s) ?? s, label: (s: string) => piece(s) ?? s };
 }

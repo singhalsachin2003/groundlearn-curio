@@ -16,6 +16,9 @@ button:focus-visible,input:focus-visible{outline:3px solid #6f9bff;outline-offse
 #stage{flex:1;min-height:0;width:100%;max-width:640px;align-self:center;display:flex;align-items:center;justify-content:center;position:relative}
 #ctrl{max-width:640px;width:100%;box-sizing:border-box;align-self:center;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 canvas{display:block;border-radius:14px;background:#0e1430;width:100%;max-width:560px}
+/* never taller than the space between the task and the controls: 1.28 is the squarest picture's width over height */
+#stage:has(canvas){container-type:size}
+#stage canvas{width:min(100%,560px,128cqh)}
 label.sl{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px}
 label.sl span.v{font-family:var(--f-mono);font-weight:700;color:var(--coral)}
 input[type=range]{width:100%;height:36px;accent-color:var(--coral)}
