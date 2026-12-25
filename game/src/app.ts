@@ -1,6 +1,7 @@
 // The app shell: choose a player, the island hub, coins and hearts, the Journal,
 // the parent gate and Parent Corner, and entering or leaving a world.
 import { t, setLang, getLang, type Key } from './i18n';
+import { US, us, americanise, keepNames } from './us';
 import { applyUiScale, uiScale } from './scale';
 import { LABS, FREE_LABS, COMING, NEW_LABS, WORLD_SAVE_KEY, LEVEL_FIELDS, FOUND_FIELDS, labProgress, type Band, type Lab, type WorldId } from './labs';
 import { S, RULES, active, addProfile, removeProfile, resetProgress, saveShell, readSlot, loadWorldSave, storeWorldSave, regen, msToNextHeart, loseHeart, gainHeart, buyHeart, adHeartsLeft, countAdHeart, addCoins, snapshot, onSave, type Profile } from './state';
@@ -31,7 +32,9 @@ const BANDS: { id: Band; name: Key; ages: Key; icon: string }[] = [
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 const mmss = (ms: number) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const nm = (o: { en: string; hi: string }) => o[getLang()] || o.en;
+const nm = (o: { en: string; hi: string }) => us(o[getLang()] || o.en);
+/** Dates in the reader's own style. */
+const dateLocale = () => getLang() === 'hi' ? 'hi-IN' : US ? 'en-US' : 'en-IN';
 
 let root: HTMLElement;
 let frame: HTMLIFrameElement | null = null;
@@ -42,24 +45,27 @@ const rewardsOn = () => adsOn && S.adsForHearts;
 let trialAsked = false;
 let lastLabId = '';
 let lastOut = 0, lastAd = 0, adsShown = 0, levelThisVisit = false, levelSinceBreak = false, bannerMode = 'off', bannerTimer = 0;
-/** Shown until the store reports the real price (Ad-free on Android, the whole-island unlock on iOS; both ₹149). */
-let price = '₹149';
+/** The store's price for the unlock, in the reader's own currency. Empty until the store reports it: never guess one. */
+let price = '';
 /** During a sale: the regular price, shown struck through before the sale price. Empty otherwise. */
 let wasPrice = '';
 /** The price as shown on buy buttons: "<s>₹149</s> ₹99" during a sale, else just the price. */
 /** A trial string with its length in: 7 days, longer during a campaign (the app sets it). */
 const tn = (k: Key) => t(k).replace(/\{days\}/g, String(trialDays));
-const fmtDate = (ms: number) => new Date(ms).toLocaleDateString(getLang() === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long' });
+const fmtDate = (ms: number) => new Date(ms).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' });
 /** Ad-free from a promo code that has run out: back to the free version. (The app also tells us when it comes to the front.) */
 function expireAdFree() { if (S.adFree && S.adFreeUntil && Date.now() >= S.adFreeUntil) { S.adFree = false; S.adFreeUntil = 0; saveShell(); } }
 let codeAsked = false;
 const priceHtml = () => wasPrice ? `<s class="was">${esc(wasPrice)}</s> ${esc(price)}` : esc(price);
+/** " · ₹149" after a buy button's words, or nothing while the price is not known. */
+const priceTag = () => price ? ` · ${priceHtml()}` : '';
 let island: Island | null = null;
 const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* =================================================================== boot */
 export function start(el: HTMLElement) {
   fixCanvasText(window); applyUiScale(); window.addEventListener('resize', applyUiScale);
+  keepNames(() => S.profiles.map(p => p.name)); americanise(window);
   root = el; if (isWeb) webLanguage(); setLang(S.lang);
   root.innerHTML = `
     <div id="islandHost" class="island-host" hidden></div>
@@ -337,7 +343,7 @@ function mysterySheet() {
 /** A certificate for finishing every lab of one subject. Shown on screen for a grown-up to screenshot. */
 function certSheet(z: ZoneState) {
   const p = active(); if (!p) return;
-  const date = new Date().toLocaleDateString(getLang() === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+  const date = new Date().toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
   sheet('cert', `<div class="cert"><div class="cert-in"><div class="cert-lion">${mascot('cheer')}</div><small>Curio Island · GroundLearn</small><h2>${t('certTitle')}</h2><p>${t('certThis')}</p>
     <b class="cert-name">${esc(p.name || t(p.band))}</b><p>${t('certFor').replace('{place}', esc(z.label))}</p><div class="cert-foot"><span>🥇</span><span>${date}</span><span>⭐⭐⭐</span></div></div></div>
     <div class="row-btns"><button class="btn" id="certShare">📤 ${t('certShare')}</button><button class="btn primary" data-close>${t('close')}</button></div>`);
@@ -811,9 +817,9 @@ function fullSection() {
   const when = fmtDate(end);
   const trial = end > now ? `<p class="trial">⏳ ${t('trialLeft').replace('{n}', left === 1 ? t('trialDay') : t('trialDays').replace('{n}', String(left))).replace('{date}', esc(when))}</p>`
     : end ? `<p class="muted">${t('trialOver')}</p>`
-    : `<p class="muted">${tn('trialNote').replace('{price}', priceHtml())}</p><div class="row-btns left"><button class="btn" id="pcTrial">${tn('trialStart')}</button></div>`;
+    : `<p class="muted">${price ? tn('trialNote').replace('{price}', priceHtml()) : tn('trialNote').replace('{price}, ', '')}</p><div class="row-btns left"><button class="btn" id="pcTrial">${tn('trialStart')}</button></div>`;
   return `<section><h3>${t('fullTitle')}</h3>${S.adFree ? `<p>${t('fullOwned')}</p>`
-    : `<p class="muted">${t('fullFree').replace('{n}', String(FREE_LABS.size))}</p>${trial}<p class="muted">${t('fullNote')}</p><div class="row-btns left"><button class="btn primary" id="pcBuy">${t('fullBuy')} · ${priceHtml()}</button></div>`}
+    : `<p class="muted">${t('fullFree').replace('{n}', String(FREE_LABS.size))}</p>${trial}<p class="muted">${t('fullNote')}</p><div class="row-btns left"><button class="btn primary" id="pcBuy">${t('fullBuy')}${priceTag()}</button></div>`}
     <button class="link" id="pcRestore">${t('restore')}</button>${offerCodesOn && !S.adFree ? ` <button class="link" id="pcOffer">${t('offerCodeBtn')}</button>` : ''}</section>`;
 }
 
@@ -968,7 +974,7 @@ function report(child: Profile, sample = false) {
       <h3>${t('repQuiz')}</h3>${qt ? `<p><b>${pct}%</b> ${t('repRight')} (${qr}/${qt})</p>${qs.length > 1 ? `<p>👍 ${t('repStrong')}: <b>${t(('subj_' + qs[0].s) as 'subj_math')}</b><br>💪 ${t('repPractice')}: <b>${t(('subj_' + qs[qs.length - 1].s) as 'subj_math')}</b></p>` : ''}` : `<p class="muted">${t('repNoQuiz')}</p>`}
       <h3>${t('repNext')}</h3>${nxt ? `<ul>${nxt}</ul>` : `<p>${t('repAllDone')}</p>`}
     </div>
-    <div class="row-btns">${sample ? `<button class="btn" id="repBack">${t('close')}</button><button class="btn primary" id="repBuy">${t('fullBuy')} · ${priceHtml()}</button>` : `<button class="btn" id="repShare">📤 ${t('repShare')}</button><button class="btn primary" id="repBack">${t('close')}</button>`}</div>`);
+    <div class="row-btns">${sample ? `<button class="btn" id="repBack">${t('close')}</button><button class="btn primary" id="repBuy">${t('fullBuy')}${priceTag()}</button>` : `<button class="btn" id="repShare">📤 ${t('repShare')}</button><button class="btn primary" id="repBack">${t('close')}</button>`}</div>`);
   document.getElementById('repShare')?.addEventListener('click', () => send({ t: 'share', text }));
   document.getElementById('repBuy')?.addEventListener('click', () => { parentCorner(); emailAsk(); });
   $('#repBack').onclick = () => parentCorner();
@@ -977,7 +983,7 @@ function report(child: Profile, sample = false) {
 /** Android's Ad-free block: the one-time purchase, or "until {date}" while a promo code runs, and the code box. */
 function adFreeSection() {
   const promo = S.adFree && (S.adFreeUntil || 0) > Date.now();
-  const buy = `<div class="row-btns left"><button class="btn primary" id="pcBuy">${t('adFreeBuy')} · ${priceHtml()}</button></div>`;
+  const buy = `<div class="row-btns left"><button class="btn primary" id="pcBuy">${t('adFreeBuy')}${priceTag()}</button></div>`;
   const body = S.adFree && !promo ? `<p>${t('adFreeOwned')}</p>`
     : `${promo ? `<p class="trial">🎟️ ${t('adFreePromo').replace('{date}', esc(fmtDate(S.adFreeUntil!)))}</p>` : ''}<p class="muted">${t('adFreeNote')}</p>${buy}`;
   const code = codesOn && !S.adFree ? `<section><h3>🎟️ ${t('codeTitle')}</h3><p class="muted">${t('codeNote')}</p>

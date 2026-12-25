@@ -6,6 +6,7 @@ import { LABS, labProgress, type Band, type Lab } from './labs';
 import { labOpen } from './access';
 import { readSlot, saveShell, addCoins, RULES, type Profile } from './state';
 import type { ZoneId } from './island';
+import { US } from './us';
 
 export interface Daily { day: string; lab: string; done: boolean }
 type WithDaily = Profile & { daily?: Daily; dailyPast?: string[] };
@@ -71,7 +72,7 @@ const ASK: Record<string, { en: string; hi: string }> = {
   materials: { en: 'Can you tell what things are made of?', hi: 'क्या तुम बता सकते हो कि चीज़ें किससे बनी हैं?' },
   shapes: { en: 'Can you hunt down every triangle?', hi: 'क्या तुम सारे त्रिभुज ढूँढ सकते हो?' },
   forces: { en: 'Is it a push or a pull?', hi: 'यह धक्का है या खिंचाव?' },
-  coins: { en: 'Can you make ₹10 with two coins?', hi: 'क्या तुम दो सिक्कों से ₹10 बना सकते हो?' },
+  coins: { en: US ? 'Can you make 10¢ with two coins?' : 'Can you make ₹10 with two coins?', hi: 'क्या तुम दो सिक्कों से ₹10 बना सकते हो?' },
   life: { en: 'Can you put a life cycle in order?', hi: 'क्या तुम एक जीवन चक्र को क्रम में लगा सकते हो?' },
   ph: { en: 'Can you hit the right pH?', hi: 'क्या तुम सही pH बना सकते हो?' },
   filter: { en: 'Can you change how something looks with coloured light?', hi: 'क्या तुम रंगीन रोशनी से किसी चीज़ का रंग बदल सकते हो?' },

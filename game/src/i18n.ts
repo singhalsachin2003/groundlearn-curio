@@ -1,5 +1,6 @@
 // Shell text in English and Hindi. Lab content inside the worlds is English for now,
-// except Colour Studio, which has its own Hindi.
+// except Colour Studio, which has its own Hindi. English is written in British spelling; us.ts adapts it in the US.
+import { us } from './us';
 export type Lang = 'en' | 'hi';
 
 const EN = {
@@ -409,4 +410,4 @@ const HI: Record<Key, string> = {
 let lang: Lang = 'en';
 export function setLang(l: Lang) { lang = l; document.documentElement.lang = l; }
 export function getLang(): Lang { return lang; }
-export function t(k: Key): string { return (lang === 'hi' ? HI : EN)[k]; }
+export function t(k: Key): string { return lang === 'hi' ? HI[k] : us(EN[k]); }

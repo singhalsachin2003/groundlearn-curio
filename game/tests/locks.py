@@ -78,6 +78,10 @@ async def main():
         await pg.click('#lkBack'); await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
         # How to play has no ad wording.
         await pg.click('#hRules'); txt = await pg.inner_text('.rulelist'); check('watch a short ad' not in txt and 'no ads' in txt, 'How to play says there are no ads'); await pg.click('#ruOk')
+        # No price until the store reports one: a guessed ₹149 would mislead a parent in another country.
+        await parent(pg); txt = await pg.inner_text('.pc')
+        check('₹' not in txt and '{price}' not in txt and '(one payment)' in txt, 'no price is shown before the store reports it')
+        await pg.evaluate("document.getElementById('sheet').hidden = true; window.curioNative.receive({ t: 'adFree', value: false, price: '₹149' })")
         # Parent Corner: trial offer with full disclosure, then start the trial (browser stand-in).
         await parent(pg); await pg.screenshot(path=str(OUT / 'parent-free.png'), full_page=True)
         txt = await pg.inner_text('.pc')

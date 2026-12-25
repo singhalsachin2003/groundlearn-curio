@@ -422,6 +422,15 @@ var LABS = {
     {"t":["You paid ₹20 for a ₹13 pencil. Make the ₹7 change with 2 coins.","तुमने ₹13 की पेंसिल के लिए ₹20 दिए। ₹7 के छुट्टे 2 सिक्कों से बनाओ।"],"v":[1,2,5,10],"target":7,"n":2,"h":["20 − 13 = 7. Which 2 coins make 7? One is ₹5.","20 − 13 = 7। कौन से 2 सिक्के 7 बनाते हैं? एक ₹5 है।"],"q":Q(["Change is…","छुट्टे हैं…"],[["what you get back after paying more","ज़्यादा देने पर वापस मिली रक़म"],["what you spend","जो तुम ख़र्च करते हो"],["the shop's name","दुकान का नाम"]],0,["Change = money paid − price.","छुट्टे = दिए हुए पैसे − क़ीमत।"])}
   ] }
 };
+/* Curio app: families in the US get pennies, nickels, dimes and quarters (the same five steps as the rupee levels). */
+var USD = !!(par && par.curioUS) && !HI; function money(n) { return USD ? n + '¢' : '₹' + n; }
+if (USD) LABS.coins.levels = [
+  {"t":["Make exactly 7¢ using the coins.", "Make exactly 7¢ using the coins."],"v":[1, 5],"target":7,"h":["Try 5¢ first, then add pennies: 5¢ + 1¢ + 1¢ = 7¢.", "Try 5¢ first, then add pennies: 5¢ + 1¢ + 1¢ = 7¢."],"q":Q(["5¢ + 1¢ + 1¢ = ?", "5¢ + 1¢ + 1¢ = ?"],[["7¢", "7¢"], ["3¢", "3¢"], ["11¢", "11¢"]],0,["Add the values of the coins together.", "Add the values of the coins together."])},
+  {"t":["Make exactly 16¢ using the coins.", "Make exactly 16¢ using the coins."],"v":[1, 5, 10],"target":16,"h":["Start with the coin worth the most that fits: 10¢. Then 6¢ is left.", "Start with the coin worth the most that fits: 10¢. Then 6¢ is left."],"q":Q(["10¢ + 5¢ + 1¢ = ?", "10¢ + 5¢ + 1¢ = ?"],[["16¢", "16¢"], ["15¢", "15¢"], ["61¢", "61¢"]],0,["10 + 5 = 15, and 1 more is 16.", "10 + 5 = 15, and 1 more is 16."])},
+  {"t":["Make 10¢ using just 2 coins.", "Make 10¢ using just 2 coins."],"v":[1, 5],"target":10,"n":2,"h":["Which coin is half of ten? Use it twice.", "Which coin is half of ten? Use it twice."],"q":Q(["5¢ + 5¢ = ?", "5¢ + 5¢ = ?"],[["10¢", "10¢"], ["55¢", "55¢"], ["25¢", "25¢"]],0,["Two nickels make a dime.", "Two nickels make a dime."])},
+  {"t":["A sticker costs 41¢. Pay for it with as few coins as you can (4).", "A sticker costs 41¢. Pay for it with as few coins as you can (4)."],"v":[1, 5, 10, 25],"target":41,"n":4,"h":["Start with the coin worth the most: 25¢, then 10¢, then 5¢, then 1¢.", "Start with the coin worth the most: 25¢, then 10¢, then 5¢, then 1¢."],"q":Q(["Why start with the coin worth the most?", "Why start with the coin worth the most?"],[["it needs the fewest coins", "it needs the fewest coins"], ["it is the heaviest", "it is the heaviest"], ["it is shiny", "it is shiny"]],0,["Coins worth more cover more of the amount each time.", "Coins worth more cover more of the amount each time."])},
+  {"t":["You paid 50¢ for a 35¢ pencil. Make the 15¢ change with 2 coins.", "You paid 50¢ for a 35¢ pencil. Make the 15¢ change with 2 coins."],"v":[1, 5, 10, 25],"target":15,"n":2,"h":["50 − 35 = 15. Which 2 coins make 15? One is 10¢.", "50 − 35 = 15. Which 2 coins make 15? One is 10¢."],"q":Q(["Change is…", "Change is…"],[["what you get back after paying more", "what you get back after paying more"], ["what you spend", "what you spend"], ["the store's name", "the store's name"]],0,["Change = money paid − price.", "Change = money paid − price."])}
+];
 var tab = LABS[save.tab] ? save.tab : 'matter', L = LABS[tab], levels = L.levels;
 var done = (save[L.field] && typeof save[L.field] === 'object') ? save[L.field] : {}; save[L.field] = done;
 var cur = 0; for (var i0 = 0; i0 < levels.length; i0++) { if (!done[i0]) { cur = i0; break; } }
@@ -906,11 +915,11 @@ MOUNT.materials = MOUNT.shapes = MOUNT.forces = function (lv) { MOUNT.magnet(lv)
 MOUNT.coins = function (lv) {
   var pile = [];
   $('stage').innerHTML = '<div style="text-align:center;width:100%"><div class="coinbox" id="cbx"></div><div class="num" id="ct"></div><span class="note" id="cn"></span></div>';
-  $('ctrl').innerHTML = '<div class="row">' + lv.v.map(function (c) { return '<button class="btn coinb" data-v="' + c + '" aria-label="add ' + c + ' rupee coin">+ ₹' + c + '</button>'; }).join('') + '</div><div class="row"><button class="btn" id="cu">↩ ' + T(['Undo', 'वापस']) + '</button><button class="btn" id="cc">✕ ' + T(['Clear', 'साफ़']) + '</button></div>';
+  $('ctrl').innerHTML = '<div class="row">' + lv.v.map(function (c) { return '<button class="btn coinb" data-v="' + c + '" aria-label="add ' + c + (USD ? ' cent coin' : ' rupee coin') + '">+ ' + money(c) + '</button>'; }).join('') + '</div><div class="row"><button class="btn" id="cu">↩ ' + T(['Undo', 'वापस']) + '</button><button class="btn" id="cc">✕ ' + T(['Clear', 'साफ़']) + '</button></div>';
   function sum() { return pile.reduce(function (a, b) { return a + b; }, 0); }
   function draw() {
-    var tot = sum(); $('cbx').innerHTML = pile.map(function (c, i) { return '<button class="cn" data-i="' + i + '" aria-label="take back ' + c + ' rupee coin">₹' + c + '</button>'; }).join('');
-    $('ct').textContent = '₹' + tot + ' / ₹' + lv.target + '  ·  ' + pile.length + (HI ? ' सिक्के' : ' coin' + (pile.length === 1 ? '' : 's'));
+    var tot = sum(); $('cbx').innerHTML = pile.map(function (c, i) { return '<button class="cn" data-i="' + i + '" aria-label="take back ' + c + (USD ? ' cent coin' : ' rupee coin') + '">' + money(c) + '</button>'; }).join('');
+    $('ct').textContent = money(tot) + ' / ' + money(lv.target) + '  ·  ' + pile.length + (HI ? ' सिक्के' : ' coin' + (pile.length === 1 ? '' : 's'));
     var note = ''; if (tot > lv.target) note = T(['Too much. Take a coin back.', 'ज़्यादा हो गया। एक सिक्का हटाओ।']); else if (tot === lv.target && lv.n && pile.length !== lv.n) note = T(['Right amount! Now try it with exactly ', 'सही रक़म! अब ठीक ']) + lv.n + T([' coins.', ' सिक्कों से बनाओ।']);
     $('cn').textContent = note;
     document.querySelectorAll('#cbx .cn').forEach(function (b) { b.onclick = function () { if (finished) return; pile.splice(+b.dataset.i, 1); sfx.no(); draw(); }; });
