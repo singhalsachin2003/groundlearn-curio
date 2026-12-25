@@ -8,6 +8,7 @@ import { installFonts } from './fonts';
 import { makeTranslator } from './hi/translate';
 import { VO } from './vo';
 import { makeTinkererTranslator } from './hi/tinkerer';
+import { US, americanise } from './us';
 
 // Each world page is loaded when first needed. In the app's single-file build these
 // imports are inlined and resolve at once; on the web each world is its own small file.
@@ -36,6 +37,8 @@ export function preloadWorlds() {
 (window as unknown as Record<string, unknown>).curioVO = VO;
 (window as unknown as Record<string, unknown>).curioMakeTR = makeTranslator;
 (window as unknown as Record<string, unknown>).curioMakeTK = makeTinkererTranslator;
+(window as unknown as Record<string, unknown>).curioUS = US;
+(window as unknown as Record<string, unknown>).curioAmericanise = americanise;
 /** Language for the next world: Hindi turns on the Inventor Lab translator. */
 export function setWorldLang(l: string) { (window as unknown as Record<string, unknown>).curioLang = l; }
 
@@ -141,7 +144,7 @@ html body .big small{font-size:11px}`,
 
 // On a tablet the world's iframe is laid out at 1/scale and scaled up (see scale.ts), so
 // canvases are told the real pixel density and stay sharp instead of being stretched.
-const BOOT = `(function(){var P=window.parent;try{var U=parseFloat(P.getComputedStyle(P.document.documentElement).getPropertyValue('--ui'))||1;if(U>1){var D=Math.min(3,(P.devicePixelRatio||1)*U);Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:function(){return D}});}}catch(e){}window.THREE=P.curioTHREE;window.curio=P.curioWorld;
+const BOOT = `(function(){var P=window.parent;try{var U=parseFloat(P.getComputedStyle(P.document.documentElement).getPropertyValue('--ui'))||1;if(U>1){var D=Math.min(3,(P.devicePixelRatio||1)*U);Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:function(){return D}});}}catch(e){}window.THREE=P.curioTHREE;window.curio=P.curioWorld;P.curioAmericanise(window);
 var ready=Promise.race([P.curioInstallFonts(document,FontFace),new Promise(function(r){setTimeout(r,2500)})]);
 document.addEventListener('DOMContentLoaded',function(){ready.then(function(){if(P.curioLang==='hi'&&document.getElementById('mMeta')){var nt=document.getElementById('noTR');var mk=!nt?P.curioMakeTR:(nt.getAttribute('data-tk')?P.curioMakeTK:null);if(mk){window.curioTR=mk();window.curioTR.observe(document);}}var s=document.getElementById('curio-main');var n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n);if(P.curioWorldReady)P.curioWorldReady();});});})();`;
 

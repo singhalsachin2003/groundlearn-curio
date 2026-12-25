@@ -8,3 +8,4 @@ They show the free version of 0.2.4: the seven game scenes are free labs, and Al
 Regenerate with `python3 -I game/scripts/store_screenshots.py <out-dir> iphone,ipad picks`. The listing text is in `../app-store-listing.md`.
 
 - `iap-review.png`: review screenshot for the in-app purchases (Parent Corner with the 7-day trial and Unlock Everything).
+- `us/iphone/`, `us/ipad/`: the same eight scenes in American English, for the English (U.S.) listing. Made with `... iphone,ipad picks us`. The US set for Google Play's US custom listing is in `../screenshots-android/us/`.
