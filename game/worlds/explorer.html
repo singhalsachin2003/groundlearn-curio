@@ -20,8 +20,8 @@ button:focus-visible{outline:4px solid #6f9bff;outline-offset:3px}
 /* Curio app: the voice switch says what it does, so it is not mistaken for a second Listen button. */
 #mute{position:relative}#mute::after{content:attr(data-lbl);position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);font:700 11px/1 var(--font,system-ui);color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 #say span{font-size:16px;font-weight:800;color:var(--ink)}
-#goal{margin:6px 0 0;display:flex;align-items:center;gap:12px;background:linear-gradient(#fffdf6,#f6ecd6);border:3px solid #fff;color:var(--ink);border-radius:20px;padding:10px 18px;font-weight:700;font-size:clamp(20px,5.2vw,28px);box-shadow:0 4px 0 rgba(0,0,0,.45);max-width:560px;box-sizing:border-box}
-#goal b{font-size:clamp(34px,9vw,48px);line-height:1}
+#goal{margin:6px 0 0;display:flex;align-items:center;gap:12px;background:linear-gradient(#fffdf6,#f6ecd6);border:3px solid #fff;color:var(--ink);border-radius:20px;padding:10px 18px;font-weight:700;font-size:clamp(15px,4vw,19px);box-shadow:0 4px 0 rgba(0,0,0,.45);max-width:560px;box-sizing:border-box}
+#goal b{font-size:clamp(56px,15vw,76px);line-height:1}
 #scene{flex:1;width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:0;position:relative}
 #tray{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:560px;padding-bottom:6px}
 .big{width:clamp(76px,22vw,104px);height:clamp(76px,22vw,104px);border-radius:26px;background:linear-gradient(#fffdf6,#f3e8cf);border:3px solid #fff;box-sizing:border-box;font-size:clamp(40px,12vw,56px);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 5px 0 rgba(0,0,0,.45);line-height:1;touch-action:manipulation}
@@ -58,8 +58,8 @@ body.nightbg{background:radial-gradient(120% 90% at 50% 0%,#0b0f24 0%,#04060f 70
 .dim{filter:grayscale(1) brightness(.6)}
 #win{position:fixed;inset:0;background:rgba(10,14,30,.78);display:flex;align-items:center;justify-content:center;z-index:9}
 #win .card{background:var(--card);color:var(--ink);border-radius:28px;padding:22px 26px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.45);animation:pop .5s;max-width:86vw}
-#win .st{font-size:70px;line-height:1}
-#win p{font-size:26px;font-weight:800;margin:8px 0 14px}
+#win .st{font-size:104px;line-height:1}
+#win p{font-size:19px;font-weight:800;margin:8px 0 14px}
 #win button{background:var(--mint);color:#fff;font-size:34px;border-radius:999px;width:96px;height:72px;box-shadow:0 5px 0 rgba(0,0,0,.4)}
 #win #whome{background:#ffb423;margin-right:10px}
 .conf{position:fixed;top:-40px;font-size:28px;z-index:10;pointer-events:none;animation:fall 1.8s ease-in forwards}
@@ -133,11 +133,17 @@ var sfx = {
   tada: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, f * 1.01, .28, 'triangle', .1, i * .09); }); }
 };
 var voice = null, voiceOn = save.voice !== false;
+/* Curio app: a tapped thing says its name first, and what happens next waits its turn (`queued`) instead of cutting the name off.
+   A line that is already being said is not started again, so the win card doesn't interrupt its own words. */
+var naming = false, queued = null, saying = '', RATE = (par && par.curioVoiceRate && par.curioVoiceRate[HI ? 'hi' : 'en']) || 1;
+function hush() { queued = null; naming = false; saying = ''; if (voice) { voice.onended = null; voice.pause(); voice = null; } }
+function sayName(pair) { if (!pair) return; hush(); say(pair); naming = !!voice; }
+function sayNext(pair) { if (voice && !voice.paused && !voice.ended) { if (saying !== T(pair)) queued = pair; } else say(pair); }
 function setVoice(on) {
   voiceOn = on; save.voice = on; persist(); $('mute').textContent = on ? '🔊' : '🔇'; $('mute').classList.toggle('off', !on); $('mute').setAttribute('aria-pressed', on ? 'false' : 'true');
   $('mute').setAttribute('aria-label', on ? 'Mute the voice' : 'Turn the voice on');
   $('mute').setAttribute('data-lbl', on ? (HI ? 'आवाज़ बंद करो' : 'Mute') : (HI ? 'आवाज़ बंद' : 'Voice off'));
-  if (!on) { try { if (voice) { voice.pause(); voice = null; } speechSynthesis.cancel(); } catch (e) {} }
+  if (!on) { try { hush(); speechSynthesis.cancel(); } catch (e) {} }
   try { if (par && par.curioSetVoice) par.curioSetVoice(on); } catch (e) {}
 }
 function say(pair, force) {
@@ -145,11 +151,12 @@ function say(pair, force) {
   try {
     if (window.__sayLog) window.__sayLog.push(text);
     if (save.sound === false || (!voiceOn && !force)) return;
-    if (voice) { voice.pause(); voice = null; }
+    if (naming && !force && voice && !voice.paused && !voice.ended) { queued = pair; return; }
+    hush();
     var vo = par && par.curioVO, src = vo && vo[(HI ? 'hi:' : 'en:') + text];
-    if (src) { voice = new Audio(src); var pr = voice.play(); if (pr && pr.catch) pr.catch(function () {}); return; }
+    if (src) { voice = new Audio(src); voice.defaultPlaybackRate = voice.playbackRate = RATE; saying = text; voice.onended = function () { var q = queued; hush(); if (q) say(q); }; var pr = voice.play(); if (pr && pr.catch) pr.catch(function () {}); return; }
     if (!window.speechSynthesis) return;
-    speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text); u.lang = HI ? 'hi-IN' : 'en-IN'; u.rate = .85; u.pitch = 1.15; speechSynthesis.speak(u);
+    speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text); u.lang = HI ? 'hi-IN' : 'en-IN'; u.rate = HI ? .85 : RATE; u.pitch = 1.15; speechSynthesis.speak(u);
   } catch (e) {}
 }
 
@@ -212,6 +219,12 @@ var POND = [
   { who: ['🐌', ['snail', 'घोंघा']], food: ['🥬', ['leaves', 'पत्ते']], other: [['🧱', ['brick', 'ईंट']], ['🍕', ['pizza', 'पिज़्ज़ा']]] }
 ];
 
+/* Curio app: names for the pictures that carry no word, said when one is tapped. */
+var NAME = { '🔴': ['red', 'लाल'], '🔵': ['blue', 'नीला'], '🟡': ['yellow', 'पीला'], '🟢': ['green', 'हरा'], '🟥': ['red', 'लाल'], '🟦': ['blue', 'नीला'], '🟨': ['yellow', 'पीला'],
+  '🍎': ['apple', 'सेब'], '🍌': ['banana', 'केला'], '🍇': ['grapes', 'अंगूर'], '🐶': ['dog', 'कुत्ता'], '🐱': ['cat', 'बिल्ली'], '🐰': ['rabbit', 'खरगोश'], '🐻': ['bear', 'भालू'], '🐯': ['tiger', 'बाघ'],
+  '⭐': ['star', 'तारा'], '🌙': ['moon', 'चाँद'], '☀️': ['sun', 'सूरज'], '🌞': ['sun', 'सूरज'], '🔺': ['triangle', 'त्रिकोण'], '🌧️': ['rain', 'बारिश'], '🌈': ['rainbow', 'इंद्रधनुष'],
+  '🐸': ['frog', 'मेंढक'], '🦆': ['duck', 'बत्तख'], '🐟': ['fish', 'मछली'], '1️⃣': ['1', '1'], '2️⃣': ['2', '2'], '3️⃣': ['3', '3'] };
+function num(n) { return [String(n), String(n)]; }
 var SHARE = [[2, 2], [4, 2], [6, 2], [8, 2], [6, 3], [9, 3], [10, 2], [12, 3], [3, 3], [12, 2]], FRIENDS = ['🐻', '🐰', '🐯'];
 var CLOCK = [3, 6, 9, 12, 2, 5, 1, 4, 8, 10];
 var PATTERN = [
@@ -301,7 +314,7 @@ var tab = GAMES[save.tab] ? save.tab : 'fizz', G = GAMES[tab], done = (save[G.fi
 save[G.field] = done;
 function firstOpen() { for (var i = 0; i < G.n; i++) if (!done[i]) return i; return -1; }
 function dots() { var h = ''; for (var i = 0; i < G.n; i++) h += '<i class="' + (done[i] ? 'on ' : '') + (i === cur ? 'cur' : '') + '"></i>'; $('dots').innerHTML = h; }
-function goal(ico, pair) { $('gi').textContent = ico; $('gt').textContent = T(pair); $('say').onclick = function () { say(pair, true); }; say(pair); }
+function goal(ico, pair) { hush(); $('gi').textContent = ico; $('gt').textContent = T(pair); $('say').onclick = function () { say(pair, true); }; say(pair); }
 function later(ms, fn) { busy = true; setTimeout(function () { busy = false; fn(); }, ms); }
 function confetti() { for (var i = 0; i < 18; i++) { var c = document.createElement('div'); c.className = 'conf'; c.textContent = ['⭐', '🎉', '✨', '🌟'][i % 4]; c.style.left = (Math.random() * 96) + 'vw'; c.style.animationDelay = (Math.random() * .5) + 's'; document.body.appendChild(c); setTimeout(function (n) { n.remove(); }.bind(null, c), 2600); } }
 
@@ -310,7 +323,7 @@ function win(msg) {
   var all = wasOpen && firstOpen() < 0;
   $('wst').textContent = all ? '🏆' : '🌟';
   $('wtx').textContent = all ? T(['All done! You are a star!', 'सब पूरा! तुम सितारे हो!']) : T(msg || ['Well done!', 'शाबाश!']);
-  say(all ? ['All done! You are a star!', 'सब पूरा! तुम सितारे हो!'] : (msg || ['Well done!', 'शाबाश!']));
+  sayNext(all ? ['All done! You are a star!', 'सब पूरा! तुम सितारे हो!'] : (msg || ['Well done!', 'शाबाश!']));
   $('win').hidden = false;
   /* Curio app: when every round is done, say so and offer the island (🏝️) or a replay (▶), instead of quietly starting an old round. */
   var home = window.curio && window.curio.home, finishedAll = firstOpen() < 0;
@@ -342,7 +355,7 @@ function runFizz(i) {
   function tap(k) {
     if (busy || sel.indexOf(k) >= 0) return; sel.push(k); sfx.pop(); slots();
     $('fin').innerHTML = sel.map(function (s) { return '<span class="pop">' + ITEM[s][0] + '</span>'; }).join('');
-    document.querySelector('[data-k="' + k + '"]').classList.add('used');
+    document.querySelector('[data-k="' + k + '"]').classList.add('used'); sayName(ITEM[k][1]);
     if (sel.length < 2) return;
     var ok = sel.indexOf(r.pair[0]) >= 0 && sel.indexOf(r.pair[1]) >= 0;
     if (ok) { $('fres').textContent = r.res; busy = true; later(900, function () { win(r.rt); }); say(r.rt); }
@@ -366,7 +379,7 @@ function runSeesaw(i) {
     $('rs').querySelectorAll('span').forEach(function (s) { s.onclick = function () { if (busy) return; R.splice(+s.dataset.j, 1); sfx.pop(); draw(); }; });
     if (rw === lw && R.length) { sfx.pop(); later(1000, function () { win(['Level! Both sides are equal.', 'बराबर! दोनों तरफ़ बराबर वज़न।']); }); }
   }
-  function add(k) { if (busy || R.length >= 8) return; R.push(k); sfx.pop(); draw(); }
+  function add(k) { if (busy || R.length >= 8) return; R.push(k); sfx.pop(); sayName(WT[k][2]); draw(); }
   document.querySelectorAll('.big').forEach(function (b) { b.onclick = function () { add(b.dataset.k); }; });
   solver = function () { var need = lw, ks = Object.keys(WT).sort(function (a, b) { return WT[b][1] - WT[a][1]; }); ks.forEach(function (k) { while (need >= WT[k][1]) { add(k); need -= WT[k][1]; } }); };
   hinter = function () { var need = lw - R.reduce(function (s, k) { return s + WT[k][1]; }, 0); if (need <= 0) return ['#rs span']; var ks = Object.keys(WT).sort(function (a, b) { return WT[b][1] - WT[a][1]; }); for (var q = 0; q < ks.length; q++) if (WT[ks[q]][1] <= need) return ['[data-k="' + ks[q] + '"]']; return []; };
@@ -379,7 +392,7 @@ function runBulb(i) {
   $('scene').innerHTML = '<div class="wire"><span>🔋</span><span>➖</span><div class="gap" id="gap">❔</div><span>➖</span><span id="bulb" class="dim">💡</span></div>';
   $('tray').innerHTML = r.opts.map(function (o, j) { return '<button class="big" data-j="' + j + '" aria-label="' + esc(T(o[2])) + '">' + o[0] + '<small>' + esc(T(o[2])) + '</small></button>'; }).join('');
   function tap(j) {
-    if (busy) return; var o = r.opts[j]; $('gap').textContent = o[0]; sfx.pop();
+    if (busy) return; var o = r.opts[j]; $('gap').textContent = o[0]; sfx.pop(); sayName(o[2]);
     if (o[1]) { $('bulb').className = 'glow'; busy = true; say(['It lights up! Metal lets electricity flow.', 'जल गया! धातु से बिजली बहती है।']); later(1200, function () { win(['Metal carries electricity!', 'धातु से बिजली बहती है!']); }); }
     else { $('bulb').className = 'dim'; sfx.no(); $('gap').classList.add('shake'); say(['The bulb stays dark. Try another.', 'बल्ब नहीं जला। दूसरा आज़माओ।']); later(900, function () { $('gap').classList.remove('shake'); $('gap').textContent = '❔'; }); }
   }
@@ -398,8 +411,8 @@ function runScales(i) {
     $('rp').innerHTML = new Array(m + 1).join(f[2]); $('rn').textContent = m;
     if (m === n) { busy = true; say(['Equal! ' + n + ' and ' + n, 'बराबर! ' + n + ' और ' + n]); later(1000, function () { win(['Equal! Same number on both sides.', 'बराबर! दोनों तरफ़ बराबर गिनती।']); }); }
   }
-  function add() { if (busy || m >= 10) return; m++; sfx.pop(); draw(); }
-  $('add').onclick = add; $('sub').onclick = function () { if (busy || m < 1) return; m--; sfx.pop(); draw(); };
+  function add() { if (busy || m >= 10) return; m++; sfx.pop(); sayName(num(m)); draw(); }
+  $('add').onclick = add; $('sub').onclick = function () { if (busy || m < 1) return; m--; sfx.pop(); if (m) sayName(num(m)); draw(); };
   solver = function () { while (m < n) add(); };
   hinter = function () { return ['#add']; };
 }
@@ -408,10 +421,10 @@ function runBaby(i) {
   var r = BABY[i], opts = [[r.mum[0], r.mum[1], 1]].concat(r.other.map(function (o) { return [o[0], o[1], 0]; }));
   opts.sort(function (a, b) { return (a[0] < b[0]) ? ((i % 2) ? 1 : -1) : ((i % 2) ? -1 : 1); });
   goal(r.baby[0], [r.baby[1][0] + ': who is its mum?', r.baby[1][1] + ': इसकी माँ कौन है?']);
-  $('scene').innerHTML = '<div class="huge pop">' + r.baby[0] + '</div><div style="font-size:30px;font-weight:700">' + esc(T(r.baby[1])) + '</div>';
+  $('scene').innerHTML = '<div class="huge pop">' + r.baby[0] + '</div><div style="font-size:18px;font-weight:700">' + esc(T(r.baby[1])) + '</div>';
   $('tray').innerHTML = opts.map(function (o, j) { return '<button class="big" data-j="' + j + '" aria-label="' + esc(T(o[1])) + '">' + o[0] + '<small>' + esc(T(o[1])) + '</small></button>'; }).join('');
   function tap(j) {
-    if (busy) return; var o = opts[j]; sfx.pop();
+    if (busy) return; var o = opts[j]; sfx.pop(); sayName(o[1]);
     if (o[2]) { $('scene').innerHTML = '<div class="huge pop">' + o[0] + r.baby[0] + '</div><div style="font-size:30px;font-weight:700">❤️</div>'; busy = true; var m = [T(r.baby[1]) + ' and ' + T(r.mum[1]) + '!', r.baby[1][1] + ' और ' + r.mum[1][1] + '!']; say(m); later(1200, function () { win(m); }); }
     else { sfx.no(); var b = document.querySelector('[data-j="' + j + '"]'); b.classList.add('shake'); say(['Not this one. Try again!', 'यह नहीं। फिर से देखो!']); later(500, function () { b.classList.remove('shake'); }); }
   }
@@ -427,7 +440,7 @@ function runPond(i) {
   $('scene').innerHTML = '<div class="huge pop" id="who">' + r.who[0] + '</div><div style="font-size:30px;font-weight:700" id="eat"></div>';
   $('tray').innerHTML = opts.map(function (o, j) { return '<button class="big" data-j="' + j + '" aria-label="' + esc(T(o[1])) + '">' + o[0] + '<small>' + esc(T(o[1])) + '</small></button>'; }).join('');
   function tap(j) {
-    if (busy) return; var o = opts[j]; sfx.pop();
+    if (busy) return; var o = opts[j]; sfx.pop(); sayName(o[1]);
     if (o[2]) { $('eat').textContent = o[0] + ' ➜ 😋'; busy = true; var m = [T(r.who[1]) + ' eats ' + T(r.food[1]) + '!', r.who[1][1] + ' ' + r.food[1][1] + ' खाता है!']; say(m); later(1300, function () { win(m); }); }
     else { sfx.no(); $('eat').textContent = o[0] + ' ➜ 🙅'; $('who').classList.add('shake'); say(['No thank you! Try again.', 'नहीं, धन्यवाद! फिर से देखो।']); later(900, function () { $('who').classList.remove('shake'); $('eat').textContent = ''; }); }
   }
@@ -447,7 +460,7 @@ function runShare(i) {
     document.querySelectorAll('.plate').forEach(function (b) { b.onclick = function () { give(+b.dataset.f); }; });
   }
   function give(j) {
-    if (busy || left < 1) return; left--; got[j]++; sfx.pop(); draw();
+    if (busy || left < 1) return; left--; got[j]++; sfx.pop(); sayName(NAME[FRIENDS[j]]); draw();
     if (left > 0) return;
     var each = got[0], same = got.every(function (g) { return g === each; });
     if (same) { busy = true; var m = [N + ' sweets. Each gets ' + each + '!', N + ' मिठाइयाँ। हर एक को ' + each + '!']; say(m); later(1400, function () { win(m); }); }
@@ -468,7 +481,7 @@ function runClock(i) {
   $('scene').innerHTML = clockSvg(h);
   $('tray').innerHTML = opts.map(function (v) { return '<button class="big num2" data-v="' + v + '" aria-label="' + v + '">' + v + '</button>'; }).join('');
   function tap(v) {
-    if (busy) return; sfx.pop();
+    if (busy) return; sfx.pop(); sayName(num(v));
     if (v === h) { busy = true; var m = ['It is ' + h + " o'clock!", h + ' बजे हैं!']; say(m); later(1300, function () { win(m); }); }
     else { sfx.no(); var b = document.querySelector('[data-v="' + v + '"]'); b.classList.add('shake'); say(['Not this one. Try again!', 'यह नहीं। फिर से देखो!']); later(500, function () { b.classList.remove('shake'); }); }
   }
@@ -481,9 +494,9 @@ function runPattern(i) {
   var r = PATTERN[i];
   goal('🔴', ['What comes next?', 'आगे क्या आएगा?']);
   $('scene').innerHTML = '<div class="row beads" id="beads">' + r.seq.map(function (b) { return '<span class="bead">' + b + '</span>'; }).join('') + '<span class="bead q" id="bq">❔</span></div>';
-  $('tray').innerHTML = r.opts.map(function (o, j) { return '<button class="big" data-j="' + j + '" aria-label="choice ' + (j + 1) + '">' + o + '</button>'; }).join('');
+  $('tray').innerHTML = r.opts.map(function (o, j) { return '<button class="big" data-j="' + j + '" aria-label="' + esc(T(NAME[o])) + '">' + o + '</button>'; }).join('');
   function tap(j) {
-    if (busy) return; var o = r.opts[j]; sfx.pop();
+    if (busy) return; var o = r.opts[j]; sfx.pop(); sayName(NAME[o]);
     if (o === r.ans) { $('bq').textContent = o; $('bq').classList.add('pop'); busy = true; var m = ['Yes! The pattern goes on.', 'हाँ! पैटर्न आगे चलता है।']; say(m); later(1400, function () { win(m); }); }
     else { sfx.no(); var b = document.querySelector('[data-j="' + j + '"]'); b.classList.add('shake'); say(['Not this one. Try again!', 'यह नहीं। फिर से देखो!']); later(500, function () { b.classList.remove('shake'); }); }
   }
@@ -498,7 +511,7 @@ function runDaynight(i) {
   $('scene').innerHTML = '<div class="huge pop" id="dn">' + r[0] + '</div>';
   $('tray').innerHTML = '<button class="big" data-k="day" aria-label="day">🌞<small>' + esc(T(['day', 'दिन'])) + '</small></button><button class="big" data-k="night" aria-label="night">🌙<small>' + esc(T(['night', 'रात'])) + '</small></button>';
   function tap(k) {
-    if (busy) return; sfx.pop();
+    if (busy) return; sfx.pop(); sayName(k === 'day' ? ['day', 'दिन'] : ['night', 'रात']);
     if (k === r[1]) { busy = true; document.body.classList.toggle('nightbg', k === 'night'); var m = k === 'day' ? ['Yes! It is a day thing.', 'हाँ! यह दिन की चीज़ है।'] : ['Yes! It is a night thing.', 'हाँ! यह रात की चीज़ है।']; say(m); later(1400, function () { document.body.classList.remove('nightbg'); win(m); }); }
     else { sfx.no(); var b = document.querySelector('[data-k="' + k + '"]'); b.classList.add('shake'); say(['Not this one. Try again!', 'यह नहीं। फिर से देखो!']); later(500, function () { b.classList.remove('shake'); }); }
   }
@@ -517,7 +530,7 @@ function runMix(i) {
   $('tray').innerHTML = r.opts.map(function (k) { return '<button class="big" data-k="' + k + '" aria-label="' + esc(T(MIXC[k][1])) + '"><span class="blob" style="background:' + MIXC[k][0] + '"></span><small>' + esc(T(MIXC[k][1])) + '</small></button>'; }).join('');
   function row(res) { $('mx').innerHTML = [0, 1].map(function (j) { return sel[j] ? '<span class="blob pop" style="background:' + MIXC[sel[j]][0] + '"></span>' : '<span class="blob q"></span>'; }).join('<span>+</span>') + '<span>=</span>' + (res ? '<span class="blob pop" style="background:' + res + '"></span>' : '<span class="blob q"></span>'); }
   function tap(k) {
-    if (busy || sel.indexOf(k) >= 0) return; sel.push(k); sfx.pop(); document.querySelector('[data-k="' + k + '"]').classList.add('used'); row();
+    if (busy || sel.indexOf(k) >= 0) return; sel.push(k); sfx.pop(); document.querySelector('[data-k="' + k + '"]').classList.add('used'); sayName(MIXC[k][1]); row();
     if (sel.length < 2) return;
     if (sel.indexOf(r.pair[0]) >= 0 && sel.indexOf(r.pair[1]) >= 0) { row(r.out); busy = true; say(r.rt); later(1300, function () { win(r.rt); }); }
     else { sfx.no(); $('mx').classList.add('shake'); say(['Hmm, nothing special. Try again!', 'हम्म, कुछ ख़ास नहीं हुआ। फिर से करो!']);
@@ -534,7 +547,7 @@ function runFloat(i) {
   $('scene').innerHTML = '<div class="tank"><span class="thing" id="thing">' + r.ico + '</span></div>';
   $('tray').innerHTML = '<button class="big" data-k="1" aria-label="float">⬆️<small>' + esc(T(['float', 'तैरना'])) + '</small></button><button class="big" data-k="0" aria-label="sink">⬇️<small>' + esc(T(['sink', 'डूबना'])) + '</small></button>';
   function tap(k) {
-    if (busy) return; sfx.pop();
+    if (busy) return; sfx.pop(); sayName(k ? ['float', 'तैरना'] : ['sink', 'डूबना']);
     if (k === r.fl) { $('thing').classList.add(r.fl ? 'fl' : 'sk'); busy = true; say(r.rt); later(1700, function () { win(r.rt); }); }
     else nope(document.querySelector('[data-k="' + k + '"]'));
   }
@@ -549,7 +562,7 @@ function runStates(i) {
   $('scene').innerHTML = '<div class="huge pop" id="st">' + r.ico + '</div>';
   $('tray').innerHTML = '<button class="big" data-k="solid" aria-label="solid">🧱<small>' + esc(T(['solid', 'ठोस'])) + '</small></button><button class="big" data-k="liquid" aria-label="liquid">💧<small>' + esc(T(['liquid', 'तरल'])) + '</small></button>';
   function tap(k) {
-    if (busy) return; sfx.pop();
+    if (busy) return; sfx.pop(); sayName(k === 'solid' ? ['solid', 'ठोस'] : ['liquid', 'तरल']);
     if (k === r.k) { $('st').classList.remove('pop'); void $('st').offsetWidth; $('st').classList.add('pop'); busy = true; say(r.rt); later(1300, function () { win(r.rt); }); }
     else nope(document.querySelector('[data-k="' + k + '"]'));
   }
@@ -567,7 +580,7 @@ function runCount(i) {
   $('scene').innerHTML = '<div class="crowd">' + h + '</div>';
   $('tray').innerHTML = opts.map(function (v) { return '<button class="big num2" data-v="' + v + '" aria-label="' + v + '">' + v + '</button>'; }).join('');
   function tap(v) {
-    if (busy) return; sfx.pop();
+    if (busy) return; sfx.pop(); sayName(num(v));
     if (v === r.n) { busy = true; say(r.rt); later(1200, function () { win(r.rt); }); }
     else nope(document.querySelector('[data-v="' + v + '"]'));
   }
@@ -582,7 +595,7 @@ function runHome(i) {
   $('scene').innerHTML = '<div class="huge pop" id="hw">' + r.who + '</div>';
   $('tray').innerHTML = r.opts.map(function (k) { return '<button class="big" data-k="' + k + '" aria-label="' + esc(T(PLACE[k][1])) + '">' + PLACE[k][0] + '<small>' + esc(T(PLACE[k][1])) + '</small></button>'; }).join('');
   function tap(k) {
-    if (busy) return; sfx.pop();
+    if (busy) return; sfx.pop(); sayName(PLACE[k][1]);
     if (k === r.at) { $('scene').innerHTML = '<div class="huge pop">' + PLACE[k][0] + r.who + '</div>'; busy = true; say(r.rt); later(1300, function () { win(r.rt); }); }
     else nope(document.querySelector('[data-k="' + k + '"]'));
   }
@@ -593,7 +606,16 @@ function runHome(i) {
 
 /* test hooks used by the app's smoke test */
 window.__curio = { tab: tab, round: function () { return cur; }, solve: function () { if (solver) solver(); }, next: function () { if (!$('win').hidden) $('wgo').click(); } };
-window.__curioDispose = function () { try { speechSynthesis.cancel(); if (voice) voice.pause(); } catch (e) {} };
+/* Curio app: where the pointing hand goes (first visit and "?"), and whether the task is still being said. See src/hand.ts. */
+window.__curioHand = {
+  targets: function () {
+    if (busy || !hinter || !$('win').hidden) return [];
+    return hinter().map(function (q) { return q && document.querySelector(q); }).filter(function (el) { return el && !el.classList.contains('used'); })
+      .map(function (el) { var r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  },
+  talking: function () { return !!(voice && !voice.paused && !voice.ended) || !!(window.speechSynthesis && speechSynthesis.speaking); }
+};
+window.__curioDispose = function () { try { speechSynthesis.cancel(); hush(); } catch (e) {} };
 setVoice(voiceOn);
 var go = firstOpen(); start(go < 0 ? Math.floor(Math.random() * G.n) : go);
 })();

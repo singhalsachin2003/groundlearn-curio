@@ -20,6 +20,7 @@ PRICE = '$4.99' if US else '₹149'
 
 async def profile(pg, band, name):
     await pg.click('#pAdd'); await pg.fill('#npName', name); await pg.click(f'[data-band="{band}"]'); await pg.click('#npGo')
+    if await pg.locator('#obSkip').count(): await pg.click('#obSkip')  # first Tinkerer or Inventor
     await pg.wait_for_selector('.hub3d')
 
 async def gate(pg):
@@ -61,9 +62,7 @@ async def run(b, dev):
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.add_init_script("window.__CURIO_PLATFORM = 'android'; window.__CURIO_ADS = false; window.__CURIO_LOCKS = false;" if dev.startswith('a-') else "window.__CURIO_PLATFORM = 'ios'; window.__CURIO_ADS = false; window.__CURIO_LOCKS = true; window.__CURIO_CODES = false; window.__CURIO_OFFER_CODES = true;")
     await pg.route('https://curio.test/', lambda r: r.fulfill(body=DIST, content_type='text/html'))
-    await pg.goto('https://curio.test/'); await pg.wait_for_selector('#obNext')
-    for _ in range(2): await pg.click('#obNext')
-    await pg.click('#ruOk')
+    await pg.goto('https://curio.test/'); await pg.wait_for_selector('#pAdd')
     ios = not dev.startswith('a-'); want = lambda n: not ONLY or n in ONLY
     async def shot(n):
         if want(n): await pg.screenshot(path=str(OUT / f'{dev}-{PICKS[n] if ONLY else n}.png'), timeout=120000)

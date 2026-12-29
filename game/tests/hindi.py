@@ -31,7 +31,7 @@ async def main():
             errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); await pg.add_init_script(SPY)
             await pg.route('**/*', lambda r: r.fulfill(body=DIST, content_type='text/html') if 'curio.test' in r.request.url else r.abort())
             await pg.goto('https://curio.test/')
-            for s in ('#obNext', '#obNext', '#ruOk', '#pLang', '#pAdd', f'[data-band="{name}"]', '#npGo'): await pg.click(s)
+            for s in ('#pLang', '#pAdd', f'[data-band="{name}"]', '#npGo', '#obNext', '#obNext', '#ruOk'): await pg.click(s)
             await pg.wait_for_selector('.hub3d')
             for lab in LABS[name]:
                 await pg.evaluate("document.querySelector('#sheet:not([hidden]) [data-close]')?.click(); window.__shell.hub()")

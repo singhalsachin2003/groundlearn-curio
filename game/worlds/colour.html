@@ -104,6 +104,13 @@ button:focus-visible{outline:3px solid #2f6fff;outline-offset:2px}
   .btn{font-size:15px;padding:10px 13px}
   .toast{bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
 }
+/* Curio app: Explorers (ages 4 to 7) can't read yet, so the studio shows big pictures and small words, and says the rest. */
+.young .goal{gap:14px;padding:8px 18px 8px 8px;align-self:center;cursor:pointer}.young .goal .sw{width:76px;height:76px;font-size:40px}.young .goal .who{display:none}.young .goal p{font-size:18px;font-weight:800}
+.young .mixbar{padding:6px 14px 6px 6px}.young .mixbar .sw{width:52px;height:52px}.young .mixbar .t1{display:none}.young .mixbar .t2{margin:0;gap:4px}.young .mixbar .dot{width:26px;height:26px}.young .mixbar.empty{display:none}
+.young .actions .btn,.young .scene-seg button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:64px;min-height:64px;box-sizing:border-box;padding:6px 8px;font-size:12px;line-height:1.1}
+.young .ic{font-size:32px;line-height:1}.young .modal .bigsw{width:min(190px,44vw);height:min(190px,44vw)}.young .modal .recipe{gap:10px;font-size:30px}.young .modal .recipe .dot{width:44px;height:44px}
+.young .overlay{padding-top:calc(env(safe-area-inset-top,0px) + 66px)}.young .modal .btn{font-size:36px;min-width:104px;min-height:72px;justify-content:center}.young .journal .cell .sw{width:68px;height:68px}
+@media (max-height:480px){.young .modal{padding:12px 20px}.young .modal .bigsw{width:92px;height:92px}.young .modal h2{margin:4px 0}.young .modal .btn{min-height:60px;font-size:28px}}
 @media (prefers-reduced-motion: reduce){.modal{animation:none}.toast{transition:none}}
 </style>
 
@@ -325,24 +332,39 @@ const nm = d => d[S.lang] || d.en;
 /* Curio app: in the Explorer band (ages 4 to 7, not reading yet) the studio says its asks aloud, like the Explorer labs:
    the recorded voice where a line exists (the Explorer Colour Mixing lab recorded "Make orange!" and friends), the device's
    voice otherwise. Tapping Kavya's card says it again. Follows the island's read-aloud and sound settings. */
-let voice = null, saidGoal = '';
+let voice = null, saidGoal = '', naming = false, queued = null;
+const young = () => S.mode === 'explorer';
+const RATE = () => { const r = window.parent && window.parent.curioVoiceRate; return (r && r[S.lang]) || 1; };
+function hush() { queued = null; naming = false; if (voice) { voice.onended = null; voice.pause(); voice = null; } }
+/* A tapped paint or torch says its colour first; what happens next waits its turn. */
+const SAY_COLOUR = { red: ['red', 'लाल'], yellow: ['yellow', 'पीला'], blue: ['blue', 'नीला'], white: ['white', 'सफ़ेद'], black: ['black', 'काला'], r: ['red', 'लाल'], g: ['green', 'हरा'], b: ['blue', 'नीला'] };
+function sayColour(k) { hush(); say(...SAY_COLOUR[k]); naming = !!voice; }
 function say(en, hi) {
   try {
     const P = window.parent;
     if (S.mode !== 'explorer' || !S.sound || (P && P.curioVoiceOn && !P.curioVoiceOn())) return;
-    const text = S.lang === 'hi' ? hi : en, src = P && P.curioVO && P.curioVO[S.lang + ':' + text];
-    if (voice) { voice.pause(); voice = null; }
-    if (src) { voice = new Audio(src); const pr = voice.play(); if (pr && pr.catch) pr.catch(() => {}); return; }
+    const text = S.lang === 'hi' ? hi : en;
+    if (window.__sayLog) window.__sayLog.push(text);
+    if (naming && voice && !voice.paused && !voice.ended) { queued = [en, hi]; return; }
+    const src = P && P.curioVO && P.curioVO[S.lang + ':' + text];
+    hush();
+    if (src) { voice = new Audio(src); voice.defaultPlaybackRate = voice.playbackRate = RATE(); voice.onended = () => { const q = queued; hush(); if (q) say(q[0], q[1]); }; const pr = voice.play(); if (pr && pr.catch) pr.catch(() => {}); return; }
     if (!window.speechSynthesis) return;
-    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = S.lang === 'hi' ? 'hi-IN' : 'en-IN'; u.rate = 0.85; u.pitch = 1.15; speechSynthesis.speak(u);
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = S.lang === 'hi' ? 'hi-IN' : 'en-IN'; u.rate = S.lang === 'hi' ? 0.85 : RATE(); u.pitch = 1.15; speechSynthesis.speak(u);
   } catch (e) {}
 }
 const SAY_NAME = { navy: 'dark blue', lime: 'lime green' };
-function sayGoal(id) {
-  const d = D[id]; if (!d) return;
-  if (d.mystery) { const after = t => { const x = t.split(': ').pop(); return x.charAt(0).toUpperCase() + x.slice(1); }; say(after(d.goal.en), after(d.goal.hi)); return; }
-  if (d.kind === 'light') { say('Make ' + d.en.toLowerCase() + '!', d.hi + ' बनाओ!'); return; }
-  say('Make ' + (SAY_NAME[id] || d.en.toLowerCase()) + '!', d.hi + ' रंग बनाओ!');
+/* What an Explorer hears (and sees in a few words) once every colour on this bench is found. */
+function benchLine() {
+  if (S.found.size >= DISC.length) return ['All done! You are a star!', 'सब पूरा! तुम सितारे हो!'];
+  return S.scene === 'paint' ? ['Now tap the torch!', 'अब टॉर्च को छुओ!'] : ['Now tap the paint!', 'अब रंगों को छुओ!'];
+}
+function sayGoal(id) { say(...goalLine(id)); }
+function goalLine(id) {
+  const d = D[id];
+  if (d.mystery) { const after = t => { const x = t.split(': ').pop(); return x.charAt(0).toUpperCase() + x.slice(1); }; return [after(d.goal.en), after(d.goal.hi)]; }
+  if (d.kind === 'light') return ['Make ' + d.en.toLowerCase() + '!', d.hi + ' बनाओ!'];
+  return ['Make ' + (SAY_NAME[id] || d.en.toLowerCase()) + '!', d.hi + ' रंग बनाओ!'];
 }
 
 /* ---------- Sound ---------- */
@@ -372,7 +394,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
-window.__curioDispose = () => { try { renderer.forceContextLoss(); renderer.dispose(); } catch (e) {} };
+window.__curioDispose = () => { try { hush(); renderer.forceContextLoss(); renderer.dispose(); } catch (e) {} };
 
 const scene = new THREE.Scene();
 const BG_DAY = new THREE.Color('#cdeadf'), BG_NIGHT = new THREE.Color('#25223e');
@@ -556,7 +578,8 @@ window.addEventListener('keydown', e => {
 
 /* ---------- Actions ---------- */
 function addPaint(p, pot) {
-  S.touched = true;
+  S.touched = true; lastTap = performance.now();
+  if (young()) { if (wrongBowl) return; if (S.total + inFlight >= MAXB) { wash(); return; } sayColour(p); }
   if (S.total + inFlight >= MAXB) { toast(tx('full')); sfx.pop(); return; }
   inFlight++; sfx.pop();
   tween(240, k => { const s = Math.sin(k * Math.PI); pot.scale.set(1 + s * 0.1, 1 - s * 0.14, 1 + s * 0.1); }, () => pot.scale.set(1, 1, 1));
@@ -587,26 +610,52 @@ function wash() {
   S.counts = {}; S.total = 0; wrongBowl = false; surf.ty = 0.16; sfx.wash(); washing = true;
   const r0 = surface.scale.x;
   tween(reduce ? 50 : 420, k => surface.scale.set(r0 * (1 - k), r0 * (1 - k), 1), () => { surface.visible = false; washing = false; });
-  renderMix(); toast(tx('washed'));
+  renderMix(); if (!young()) toast(tx('washed'));
 }
 /* Curio app: while Kavya (or the light challenge) asks for a colour, only that colour counts. A different colour made on the way
    is not ticked off, and adding a paint or torch the asked-for colour does not use is a wrong try: it costs a heart like a wrong
    answer (the island never takes hearts from the Explorer band). Once every colour on a bench is found, mixing is free play. */
 let wrongBowl = false;
-function wrongTry(msg) { toast(msg); sfx.no(); say('Hmm, nothing special. Try again!', 'हम्म, कुछ ख़ास नहीं हुआ। फिर से करो!'); const c = window.curio; if (c && c.canAnswer && c.canAnswer()) c.answer(false, 'colour'); }
+/* Explorers hear about a wrong try instead of reading it, and the bowl or torch clears itself for the next one. */
+function wrongTry(msg) {
+  if (young()) setTimeout(() => { if (wrongBowl && S.scene === 'paint') wash(); const g = LIGHT_GOALS.find(id => !S.found.has(id)); if (S.scene === 'light' && g) ['r','g','b'].forEach(k => { if (S.torches[k] && !LIGHT_MIX[g].includes(k)) toggleTorch(k, true); }); }, 1800);
+  else toast(msg);  sfx.no(); say('Hmm, nothing special. Try again!', 'हम्म, कुछ ख़ास नहीं हुआ। फिर से करो!'); const c = window.curio; if (c && c.canAnswer && c.canAnswer()) c.answer(false, 'colour'); }
 function checkPaint(p) {
   const goal = PAINT_GOALS.find(id => !S.found.has(id)) || null; // the paint goal, even if a drop lands just after a switch to the light wall
   if (goal && p && !wrongBowl && !D[goal].recipe[p]) { wrongBowl = true; wrongTry(tx('noPaint').replace('{p}', S.lang === 'hi' ? PIG[p].hi : PIG[p].en.toLowerCase())); return; }
   const id = matchPaint(S.counts); if (!id) return;
-  if (!S.found.has(id)) { if (!goal || id === goal) discover(id, BOWL.clone().setY(1.2)); } else if (lastAgain !== id + S.total) { lastAgain = id + S.total; toast(nm(D[id]) + ' ' + tx('again')); sfx.again(); }
+  if (!S.found.has(id)) { if (!goal || id === goal) discover(id, BOWL.clone().setY(1.2)); } else if (lastAgain !== id + S.total) { lastAgain = id + S.total; if (!young()) toast(nm(D[id]) + ' ' + tx('again')); sfx.again(); }
 }
 let lastAgain = '';
+/* Curio app: where the pointing hand goes for Explorers (first visit and "?"): the pots Kavya's colour still needs. See src/hand.ts. */
+function needed(goal) {
+  if (D[goal].kind === 'light') return LIGHT_MIX[goal].split('').filter(k => !S.torches[k]).map(k => ({ g: torches[k].group }));
+  return ORDER.map((p, i) => ({ p, g: pots[i] })).filter(o => (S.counts[o.p] || 0) < (D[goal].recipe[o.p] || 0));
+}
+/* Curio app: a gentle hint for Explorers. After 8 seconds without a tap, what the colour still needs hops. */
+let lastTap = performance.now();
+setInterval(() => {
+  const goal = currentGoal();
+  if (!young() || reduce || !goal || S.modalOpen || document.hidden || performance.now() - lastTap < 8000) return;
+  needed(goal).forEach(o => tween(700, k => { const s = 1 + Math.sin(k * Math.PI) * 0.28; o.g.scale.set(s, s, s); }, () => o.g.scale.set(1, 1, 1)));
+}, 1600);
+window.__curioHand = {
+  targets() {
+    const goal = currentGoal(); if (!goal || !$('discOverlay').hidden || !$('jOverlay').hidden) return [];
+    const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
+    return needed(goal)
+      .map(o => { o.g.getWorldPosition(v).project(camera); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; });
+  },
+  talking: () => !!(voice && !voice.paused && !voice.ended) || !!(window.speechSynthesis && speechSynthesis.speaking)
+};
 window.__colourTest = { // test hook: set the bowl, then check it as if paint p just landed
   paint(counts, p) { S.counts = Object.assign({}, counts); S.total = Object.values(counts).reduce((a, b) => a + b, 0); checkPaint(p); return { found: [...S.found], wrong: wrongBowl }; },
-  wash() { wash(); return { wrong: wrongBowl }; }
+  wash() { wash(); return { wrong: wrongBowl }; },
+  lines() { return [...DISC.flatMap(d => [goalLine(d.id), [d.e.en, d.e.hi]]), ...Object.values(SAY_COLOUR), ['Now tap the torch!', 'अब टॉर्च को छुओ!'], ['Now tap the paint!', 'अब रंगों को छुओ!']]; } // everything an Explorer can hear here
 };
-function toggleTorch(k) {
-  S.touched = true; const t = torches[k]; S.torches[k] = !S.torches[k]; sfx.click();
+function toggleTorch(k, quiet) {
+  S.touched = true; lastTap = performance.now(); if (young() && !quiet && !S.torches[k]) sayColour(k);
+  const t = torches[k]; S.torches[k] = !S.torches[k]; sfx.click();
   t.spot.visible = t.beam.visible = S.torches[k];
   const on = S.torches[k];
   tween(reduce ? 50 : 220, x => { t.lensMat.emissiveIntensity = on ? 0.15 + x * 1.6 : 1.75 - x * 1.6; });
@@ -647,9 +696,11 @@ function renderGoal() {
   if (!id) {
     // This bench is done: point to the other bench while it still has colours to find (the Journal counts both).
     const other = S.scene === 'paint' ? LIGHT_GOALS : PAINT_GOALS, left = other.filter(x => !S.found.has(x)).length;
-    sw.style.background = '#ffab1f'; sw.textContent = left ? '➜' : '★';
+    sw.style.background = '#ffab1f'; sw.textContent = young() && left ? (S.scene === 'paint' ? '🔦' : '🎨') : left ? '➜' : '★';
     $('goalText').textContent = left ? tx(S.scene === 'paint' ? 'paintDone' : 'lightDone').replace('{n}', left) : tx('allDone');
-    el.classList.toggle('done', !left); return;
+    el.classList.toggle('done', !left);
+    if (young()) { const l = benchLine(); $('goalText').textContent = S.lang === 'hi' ? l[1] : l[0]; if (saidGoal !== l[0]) { saidGoal = l[0]; setTimeout(() => { if (!S.modalOpen) say(...benchLine()); }, 600); } }
+    return;
   }
   const d = D[id];
   if (saidGoal !== id) { saidGoal = id; setTimeout(() => { if (!S.modalOpen) sayGoal(id); }, 600); }
@@ -657,17 +708,19 @@ function renderGoal() {
   else if (d.kind === 'light') { sw.style.background = `radial-gradient(circle, ${swatchCSS(d)} 45%, #15132a 47%)`; sw.textContent = ''; }
   else { sw.style.background = swatchCSS(d); sw.textContent = ''; }
   $('goalText').textContent = d.kind === 'paint' ? (S.lang === 'hi' ? tx('kavya') + ' ' + d.goal.hi : 'Kavya ' + d.goal.en) : d.goal[S.lang];
+  if (young()) $('goalText').textContent = goalLine(id)[S.lang === 'hi' ? 1 : 0];
 }
 function chip(color, label) { return `<span class="chip"><span class="dot" style="background:${color}"></span>${label}</span>`; }
 function renderMix() {
   const sw = $('mixSw'), t1 = $('mixT1'), t2 = $('mixT2');
+  $('mixbar').classList.toggle('empty', S.scene === 'paint' ? !S.total : !['r','g','b'].some(k => S.torches[k]));
   if (S.scene === 'paint') {
     if (!S.total) { sw.style.background = 'var(--soft)'; t1.textContent = tx('tapPot'); t2.textContent = S.mode === 'explorer' ? '' : tx('tapPot2'); return; }
     const rgb = mixRGB(S.counts), id = matchPaint(S.counts);
     sw.style.background = hex(rgb);
     t1.textContent = id && S.found.has(id) ? nm(D[id]) : tx('mix');
     const used = ORDER.filter(p => S.counts[p]);
-    let html = used.map(p => chip(hex(PIG[p].rgb), '×' + S.counts[p])).join('');
+    let html = used.map(p => young() ? chip(hex(PIG[p].rgb), '').repeat(S.counts[p]) : chip(hex(PIG[p].rgb), '×' + S.counts[p])).join('');
     if (S.mode === 'inventor' && used.length > 1) html += `<span class="chip">${tx('ratio')} ${used.map(p => S.counts[p]).join(' : ')}</span>`;
     t2.innerHTML = html;
   } else {
@@ -677,13 +730,16 @@ function renderMix() {
     sw.style.background = hex(sum);
     const id = matchLight(S.torches);
     t1.textContent = id ? nm(D[id]) : tx('lightsOn');
-    t2.innerHTML = on.map(k => chip(['#ff0000','#00ff00','#0000ff']['rgb'.indexOf(k)], tx({ r:'red', g:'green', b:'blue' }[k]))).join('');
+    t2.innerHTML = on.map(k => chip(['#ff0000','#00ff00','#0000ff']['rgb'.indexOf(k)], young() ? '' : tx({ r:'red', g:'green', b:'blue' }[k]))).join('');
   }
 }
-function renderCount() { $('jCount').textContent = S.found.size + '/' + DISC.length; }
+function renderCount() { $('jCount').textContent = S.found.size + (young() ? '' : '/' + DISC.length); }
 function renderStatic() {
   $('t-studio').textContent = tx('studio'); $('t-age').textContent = tx('age'); $('s-paint').textContent = tx('paint'); $('s-light').textContent = tx('light');
   $('washBtn').textContent = tx('wash'); $('t-journal').textContent = tx('journal');
+  document.body.classList.toggle('young', young());
+  if (young()) [['s-paint', '🎨'], ['s-light', '🔦'], ['washBtn', '🚿'], ['t-journal', '📖']].forEach(([id, ic]) => { const el = $(id); el.innerHTML = `<span class="ic" aria-hidden="true">${ic}</span>${el.id === 't-journal' ? '' : el.textContent}`; });
+  $('journalBtn').setAttribute('aria-label', tx('journal'));
   $('soundBtn').textContent = S.sound ? tx('soundOn') : tx('soundOff'); $('soundBtn').setAttribute('aria-pressed', String(S.sound));
   document.documentElement.lang = S.lang;
   document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)));
@@ -697,7 +753,16 @@ function recipeHTML(d) {
   const parts = LIGHT_MIX[d.id].split('');
   return parts.map(k => chip(['#ff0000','#00ff00','#0000ff']['rgb'.indexOf(k)], tx({ r:'red', g:'green', b:'blue' }[k]))).join('<span>+</span>');
 }
+/* Explorers: the new colour, how it was made in dots, its name, and one spoken line. */
+function showYoungDiscovery(d) {
+  const light = d.kind === 'light', dots = light ? LIGHT_MIX[d.id].split('').map(k => ({ r:'#ff0000', g:'#00ff00', b:'#0000ff' })[k]) : Object.entries(d.recipe).flatMap(([p, n]) => Array(n).fill(hex(PIG[p].rgb)));
+  $('discModal').innerHTML = `<div class="bigsw${light ? ' light' : ''}" style="background:${swatchCSS(d)};--glow:${swatchCSS(d)}"></div><h2 id="dName">${nm(d)}</h2>
+    <div class="recipe" aria-hidden="true">${dots.map(c => chip(c, '')).join('<span>+</span>')}</div><button class="btn primary" id="keepBtn" aria-label="${tx('keep')}">▶</button>`;
+  $('discOverlay').hidden = false; S.modalOpen = true; say(d.e.en, d.e.hi);
+  $('keepBtn').focus(); $('keepBtn').onclick = () => { if (S.scene === 'paint') wash(); else ['r','g','b'].forEach(k => S.torches[k] && toggleTorch(k, true)); closeOverlays(); };
+}
 function showDiscovery(d, wasGoal) {
+  if (young()) { showYoungDiscovery(d); return; }
   const light = d.kind === 'light';
   let html = `<div class="eyebrow">${tx('newd')}</div>
     <div class="bigsw${light ? ' light' : ''}" style="background:${swatchCSS(d)};--glow:${swatchCSS(d)}"></div>
@@ -725,10 +790,13 @@ function showJournal() {
     <h3>${tx('lights')} · ${LIGHT_GOALS.filter(id => S.found.has(id)).length}/${LIGHT_GOALS.length}</h3>
     <div class="grid">${LIGHT_GOALS.map(id => cell(D[id])).join('')}</div>
     <footer>${tx('foot')}</footer>`;
+  if (young()) { // pictures only: no headings, counts or notes
+    $('jModal').querySelectorAll('h3,footer').forEach(e => e.remove()); $('jModal').querySelectorAll('.cell.locked span').forEach(e => e.remove()); $('jClose').textContent = '✕'; $('jClose').setAttribute('aria-label', tx('close'));
+  }
   $('jOverlay').hidden = false; S.modalOpen = true; $('jClose').onclick = closeOverlays; $('jClose').focus();
 }
-function closeOverlays() { const was = S.modalOpen; $('discOverlay').hidden = true; $('jOverlay').hidden = true; S.modalOpen = false; if (was && currentGoal()) sayGoal(currentGoal()); }
-$('goal').addEventListener('click', () => { const id = currentGoal(); if (id) sayGoal(id); });
+function closeOverlays() { const was = S.modalOpen; $('discOverlay').hidden = true; $('jOverlay').hidden = true; S.modalOpen = false; lastTap = performance.now(); if (was) { if (currentGoal()) sayGoal(currentGoal()); else if (young()) say(...benchLine()); } }
+$('goal').addEventListener('click', () => { const id = currentGoal(); if (id) sayGoal(id); else if (young()) { const more = S.found.size < DISC.length; if (more) setScene(S.scene === 'paint' ? 'light' : 'paint'); else say(...benchLine()); } });
 ['discOverlay','jOverlay'].forEach(id => $(id).addEventListener('click', e => { if (e.target.id === id) closeOverlays(); }));
 
 /* ---------- Scene switch (lights dim for the light wall) ---------- */

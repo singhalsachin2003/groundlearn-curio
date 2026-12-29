@@ -22,11 +22,13 @@ async def page(b, w, h, tz=None, init='', clock=None):
     if clock: await pg.clock.install(time=clock)
     await pg.goto('https://curio.test/')
     if clock: await pg.clock.fast_forward(1500)
-    for s in ('#obNext', '#obNext', '#ruOk'): await pg.click(s)
     return pg
 
 async def play(pg, band):
-    await pg.click('#pAdd'); await pg.click(f'[data-band="{band}"]'); await pg.click('#npGo'); await pg.wait_for_selector('.hub3d')
+    await pg.click('#pAdd'); await pg.click(f'[data-band="{band}"]'); await pg.click('#npGo')
+    if band != 'explorer':
+        for s in ('#obNext', '#obNext', '#ruOk'): await pg.click(s)
+    await pg.wait_for_selector('.hub3d')
 
 async def lab(pg, name, wait=1500):
     if await pg.locator('.world-frame').count(): await pg.evaluate("document.getElementById('wBack').click()"); await pg.wait_for_selector('.hub3d')
@@ -54,7 +56,7 @@ async def player(b):
     await pg.click('#pAdd'); await pg.fill('#npName', 'Asha'); await pg.press('#npName', 'Enter')
     check(await pg.locator('#npName').count() == 1 and await pg.evaluate("document.activeElement.id !== 'npName'"), 'new player: Return closes the keyboard and waits for an age')
     await pg.click('#npName'); await pg.click('[data-band="inventor"]'); check(await pg.evaluate("document.activeElement.id !== 'npName'"), 'new player: choosing an age closes the keyboard')
-    await pg.press('#npName', 'Enter'); await pg.wait_for_selector('.hub3d'); check('Asha' in await pg.inner_text('#hWho'), 'new player: Return starts the game once an age is chosen')
+    await pg.press('#npName', 'Enter'); await pg.click('#obSkip'); await pg.wait_for_selector('.hub3d'); check('Asha' in await pg.inner_text('#hWho'), 'new player: Return starts the game once an age is chosen')
     check(await pg.evaluate("getComputedStyle(document.getElementById('hRules')).backgroundColor === getComputedStyle(document.getElementById('hMusic')).backgroundColor"), 'How to play is a solid button like Music')
     # layout changes without a window resize (an iPad finishing its rotation): the island measures the footer again
     await pg.evaluate("(()=>{const f=document.getElementById('hubFoot'),g=f.getBoundingClientRect.bind(f);window.__m=0;f.getBoundingClientRect=()=>{window.__m++;return g()};document.getElementById('screen').style.bottom='90px'})()"); await pg.wait_for_timeout(300)

@@ -23,9 +23,9 @@ async def run(b, name, ios):
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     if ios: await pg.add_init_script("window.__CURIO_LOCKS = true; window.__CURIO_PLATFORM = 'ios'; window.__CURIO_ADS = false;")
     await pg.route('https://curio.test/', lambda r: r.fulfill(body=DIST, content_type='text/html'))
-    await pg.goto('https://curio.test/'); await pg.wait_for_selector('#obNext')
-    for _ in range(2): await pg.click('#obNext')
-    await pg.click('#ruOk'); await pg.click('#pAdd'); await pg.fill('#npName', 'Manan'); await pg.click('[data-band="inventor"]'); await pg.click('#npGo')
+    await pg.goto('https://curio.test/'); await pg.wait_for_selector('#pAdd')
+    await pg.click('#pAdd'); await pg.fill('#npName', 'Manan'); await pg.click('[data-band="inventor"]'); await pg.click('#npGo')
+    for s in ('#obNext', '#obNext', '#ruOk'): await pg.click(s)
     await pg.wait_for_selector('.hub3d')
     # Regular price only.
     await pg.evaluate("window.curioNative.receive({ t: 'adFree', value: false, price: '₹149' })")

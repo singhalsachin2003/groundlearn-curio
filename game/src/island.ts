@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Subject } from './labs';
 
 export type ZoneId = 'studio' | 'kitchen' | 'yard' | 'garden' | 'pond';
-export interface ZoneState { id: ZoneId; label: string; progress: number; locked: boolean; badge?: string }
+export interface ZoneState { id: ZoneId; label: string; progress: number; locked: boolean; badge?: string; /** Show this picture on the sign instead of the name. */ icon?: string }
 
 const ZONES: { id: ZoneId; subject: Subject; colour: number; pos: [number, number]; rot: number }[] = [
   { id: 'studio', subject: 'colour', colour: 0xd64f9a, pos: [0, 3.0], rot: 0 },
@@ -31,6 +31,17 @@ function label(text: string, sub: string, h: number): THREE.Sprite {
   const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   s.scale.set(h * c.width / c.height, h, 1); s.renderOrder = 10; return s;
+}
+
+/** A sign for children who can't read yet: one big picture. */
+function pictureSign(icon: string, h: number): THREE.Sprite {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 192;
+  g.fillStyle = '#fbf8f1'; g.strokeStyle = '#121528'; g.lineWidth = 9;
+  g.beginPath(); g.arc(96, 96, 90, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.font = '112px system-ui, "Noto Color Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(icon, 96, 104);
+  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  s.scale.set(h, h, 1); s.renderOrder = 10; return s;
 }
 
 function prop(id: ZoneId, colour: number): THREE.Object3D {
@@ -209,7 +220,7 @@ export function createIsland(host: HTMLElement, onTap: (id: ZoneId) => void, red
       const k = s.locked ? 0 : 0.45 + 0.55 * Math.min(1, s.progress);
       z.roof.color.copy(GREY).lerp(z.colour, k);
       if (z.sign) { z.group.remove(z.sign); z.sign.material.map?.dispose(); z.sign.material.dispose(); }
-      z.sign = label(s.label, s.badge || '', s.badge ? 0.62 : 0.42); z.sign.userData.base = z.sign.scale.clone(); z.sign.scale.multiplyScalar(signScale); z.sign.position.set(0, 2.25, 0); z.group.add(z.sign);
+      z.sign = s.icon ? pictureSign(s.icon, 0.95) : label(s.label, s.badge || '', s.badge ? 0.62 : 0.42); z.sign.userData.base = z.sign.scale.clone(); z.sign.scale.multiplyScalar(signScale); z.sign.position.set(0, 2.25, 0); z.group.add(z.sign);
     });
   }
 

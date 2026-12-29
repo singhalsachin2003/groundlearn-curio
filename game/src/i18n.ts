@@ -6,7 +6,7 @@ export type Lang = 'en' | 'hi';
 const EN = {
   whoPlaying: 'Who is playing?',
   addPlayer: 'Add a player',
-  newPlayer: 'New player',
+  newPlayer: 'New player', npGrown: 'For a grown-up to fill in',
   name: 'Name',
   namePh: 'Type a name',
   pickAvatar: 'Pick a buddy',
@@ -209,7 +209,7 @@ export type Key = keyof typeof EN;
 const HI: Record<Key, string> = {
   whoPlaying: 'कौन खेल रहा है?',
   addPlayer: 'नया खिलाड़ी जोड़ो',
-  newPlayer: 'नया खिलाड़ी',
+  newPlayer: 'नया खिलाड़ी', npGrown: 'बड़े इसे भरें',
   name: 'नाम',
   namePh: 'नाम लिखो',
   pickAvatar: 'अपना साथी चुनो',
@@ -410,4 +410,6 @@ const HI: Record<Key, string> = {
 let lang: Lang = 'en';
 export function setLang(l: Lang) { lang = l; document.documentElement.lang = l; }
 export function getLang(): Lang { return lang; }
+/** The text as written, before American English: recorded voice lines are looked up by it. */
+export const spoken = (k: Key): string => (lang === 'hi' ? HI : EN)[k];
 export function t(k: Key): string { return lang === 'hi' ? HI[k] : us(EN[k]); }

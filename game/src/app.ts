@@ -1,6 +1,6 @@
 // The app shell: choose a player, the island hub, coins and hearts, the Journal,
 // the parent gate and Parent Corner, and entering or leaving a world.
-import { t, setLang, getLang, type Key } from './i18n';
+import { t, spoken, setLang, getLang, type Key } from './i18n';
 import { US, us, americanise, keepNames } from './us';
 import { applyUiScale, uiScale } from './scale';
 import { LABS, FREE_LABS, COMING, NEW_LABS, WORLD_SAVE_KEY, LEVEL_FIELDS, FOUND_FIELDS, labProgress, type Band, type Lab, type WorldId } from './labs';
@@ -18,6 +18,8 @@ import { LICENSES } from './licenses';
 import { HERO, FACTS, factOfDay } from './home';
 import { sfx, type Fx, today, hintUse, hintCounts, markPlayed, streakOf, badgeFor, raiseBadge, STREAK_GIFTS, badgesOf, BADGE_ICON, BADGE_COINS, STICKERS, STICKER_COST, stickersOf, addSticker, confetti, music } from './fun';
 import { labOpen } from './access';
+import { SHERU, ASK_GROWN, HOW, HOUSE, speak, silence } from './young';
+import { pointHand } from './hand';
 import { dailyFor, dailyProgress, dailyText, labsFor } from './daily';
 
 export const PRIVACY_URL = 'https://groundlearn.com/curio/privacy';
@@ -88,7 +90,8 @@ export function start(el: HTMLElement) {
   $('#wBack').onclick = () => leaveWorld();
   // On the web each lab world is its own file: fetch them quietly once the island is up.
   setTimeout(preloadWorlds, 2500);
-  $('#wHelp').onclick = () => { if (current) example(current.lab); };
+  $('#wHelp').onclick = () => { if (current) help(current.lab); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) silence(); });
   $('#wCoins').onclick = () => coinsInfo();
   $('#wHearts').onclick = () => heartsInfo();
 
@@ -178,7 +181,7 @@ export function start(el: HTMLElement) {
     answer(correct: boolean, lab?: string) {
       const p = active(); if (!p) return;
       const sj = LABS.find(l => l.id === lab)?.subject; if (sj) { const q = (p.quiz ||= {}); const c = (q[sj] ||= [0, 0]); c[1]++; if (correct) c[0]++; saveShell(); }
-      if (correct) { addCoins(p, RULES.coins.correct); toast(`+${RULES.coins.correct} ${t('plusCoins')} · ${t('correct')}`); }
+      if (correct) { addCoins(p, RULES.coins.correct); toast(isYoung(p) ? `+${RULES.coins.correct} 🪙` : `+${RULES.coins.correct} ${t('plusCoins')} · ${t('correct')}`); }
       else if (p.band !== 'explorer') { loseHeart(p); toast(`−1 ❤️ ${t('lostHeart')}`, 'bad'); }
       if (!correct && p.band !== 'explorer' && ++missesThisVisit === 2) setTimeout(() => { toast(`💡 ${t('hintNudge')}`); try { document.querySelector<HTMLIFrameElement>('.world-frame')?.contentDocument?.getElementById('mHintBtn')?.classList.add('nudge'); } catch { /* the world is closing */ } }, 1400);
       refreshPills();
@@ -193,7 +196,6 @@ export function start(el: HTMLElement) {
   // Free players get 10 minutes a day without internet (ads pay for the game); Ad-free players are never limited.
   startOfflineGuard(() => realAds && adsOn && !S.adFree, msg => toast(msg));
   if (active()) hub(); else players();
-  if (!S.seenRules) setTimeout(onboard, 400);
   send({ t: 'ready' });
 }
 
@@ -222,7 +224,7 @@ function rewardDiff(world: WorldId, oldRaw: string | null, newRaw: string | null
   }
   // One toast for everything this save earned (the Curio of the day included), so rewards don't stack over the level's card.
   const daily = dailyProgress(p, moved);
-  if (gained > 0) { addCoins(p, gained); toast(`+${gained + (daily ? RULES.coins.daily : 0)} ${t('plusCoins')} · ${notes[0]}${daily ? ` · ${t('curioDay')} ✓` : ''}`); played(p); if (notes.includes(t('levelDone'))) setTimeout(() => offerDouble(p, gained), 2700); }
+  if (gained > 0) { addCoins(p, gained); toast(isYoung(p) ? `+${gained + (daily ? RULES.coins.daily : 0)} 🪙${daily ? ' ⭐' : ''}` : `+${gained + (daily ? RULES.coins.daily : 0)} ${t('plusCoins')} · ${notes[0]}${daily ? ` · ${t('curioDay')} ✓` : ''}`); played(p); if (notes.includes(t('levelDone'))) setTimeout(() => offerDouble(p, gained), 2700); }
   if (notes.includes(t('levelDone'))) { confetti(reduceMotion, true); fx('win'); } else if (gained > 0) fx('coin'); // side bursts: keep the quiz in the middle clear
   refreshPills();
 }
@@ -252,7 +254,7 @@ function checkBadges() {
 
 /* =================================================================== screens */
 function players() {
-  setOutfit(undefined);
+  setOutfit(undefined); silence();
   closeSheet(); showIsland(false);
   const list = S.profiles.map(p => `<button class="player" data-pid="${p.id}"><span class="av">${p.avatar}</span><b>${esc(p.name || '—')}</b><small>${t(p.band)}</small></button>`).join('');
   $('#screen').innerHTML = `
@@ -280,10 +282,11 @@ function players() {
 }
 
 function newPlayer() {
-  showIsland(false);
+  showIsland(false); speak(ASK_GROWN[getLang()]);
   let avatar = AVATARS[S.profiles.length % AVATARS.length], band: Band | null = null;
   $('#screen').innerHTML = `
     <section class="center form">
+      <p class="npgrown">👪 ${t('npGrown')}</p>
       <h1>${t('newPlayer')}</h1>
       <label class="lbl" for="npName">${t('name')}</label>
       <input id="npName" class="input" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="${t('namePh')}">
@@ -298,9 +301,32 @@ function newPlayer() {
   document.querySelectorAll<HTMLElement>('[data-av]').forEach(b => b.onclick = () => { hideKeys(); avatar = b.dataset.av!; document.querySelectorAll('[data-av]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   document.querySelectorAll<HTMLElement>('[data-band]').forEach(b => b.onclick = () => { hideKeys(); band = b.dataset.band as Band; document.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); sync(); });
   $('#npCancel').onclick = () => players();
-  const go = () => { if (!band) return; addProfile(name.value, avatar, band); hub(); };
+  const go = () => {
+    if (!band) return; const b = band, add = () => { addProfile(name.value, avatar, b); hub(); };
+    silence();
+    // The picture cards are about coins and hearts. Explorers never lose hearts and can't read them: Sheru tells them what to do.
+    if (S.seenRules || b === 'explorer') add(); else onboard(add);
+  };
   $('#npGo').onclick = go;
   name.onkeydown = e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); hideKeys(); go(); };
+}
+
+/** The Explorer band (ages 4 to 7) plays by pictures and voice. */
+const isYoung = (p: Profile | null) => p?.band === 'explorer';
+/** Open a lab from a card. An Explorer hears its name first, while the card bounces. */
+function pick(lab: Lab, from?: HTMLElement) {
+  if (!isYoung(active()) || !labOpen(lab.id)) { closeSheet(); enterWorld(lab); return; }
+  const go = () => { closeSheet(); enterWorld(lab); };
+  if (from?.classList.contains('picked')) { silence(); go(); return; } // a second tap doesn't wait for the name
+  from?.classList.add('picked');
+  speak(lab.name[getLang()], go, 4000);
+}
+const wireLabs = (box: HTMLElement) => box.querySelectorAll<HTMLElement>('[data-lab]').forEach(b => b.onclick = () => pick(LABS.find(l => l.id === b.dataset.lab)!, b));
+const closeText = (p: Profile) => `${isYoung(p) ? '✕ ' : ''}${t('close')}`;
+/** The one big Play button for Explorers: today's Curio, then the next game they have not finished. */
+function nextLab(p: Profile): Lab | undefined {
+  const dl = dailyFor(p), open = labsFor(p.band).filter(l => labOpen(l.id));
+  return (dl && !dl.done && LABS.find(l => l.id === dl.lab)) || open.find(l => labProgress(l, readSlot(p.id, l.world)) < l.progress.total) || open[(p.chestN || 0) % open.length];
 }
 
 /** Open labs first, so a child on the free version meets what they can play before what is locked. */
@@ -308,6 +334,13 @@ const openFirst = (labs: Lab[]) => [...labs].sort((a, b) => +labOpen(b.id) - +la
 function labCard(lab: Lab, p: Profile) {
   const save = readSlot(p.id, lab.world), n = labProgress(lab, save), tot = lab.progress.total;
   const locked = !labOpen(lab.id);
+  // Explorers can't read yet: a big picture, the name underneath, and up to three stars instead of a count.
+  if (isYoung(p)) {
+    const st = Math.floor(3 * n / tot);
+    return `<button class="lab young s-${lab.subject}${n >= tot ? ' complete' : ''}" data-lab="${lab.id}">${locked ? `<span class="tag lock" aria-label="${t('lockTag')}">🔒</span>` : ''}
+      <span class="ic">${lab.icon}</span><b>${esc(nm(lab.name))}</b><span class="stars" aria-hidden="true">${[1, 2, 3].map(i => `<i class="${i <= st ? 'on' : ''}">⭐</i>`).join('')}</span>
+      <span class="cnt sr-only">${n}/${tot} ${lab.progress.kind === 'found' ? t('found') : t('levelsDone')}</span></button>`;
+  }
   const tag = locked ? `<span class="tag lock" aria-label="${t('lockTag')}">🔒</span>` : n >= tot ? `<span class="tag done" aria-label="${t('labDone')}">⭐</span>` : !n && NEW_LABS.has(lab.id) ? `<span class="tag new">${t('labNew')}</span>` : '';
   return `<button class="lab s-${lab.subject}${n >= tot ? ' complete' : ''}" data-lab="${lab.id}">${tag}
     <span class="ic">${lab.icon}</span><b>${esc(nm(lab.name))}</b><small>${esc(nm(lab.blurb))}</small>
@@ -339,7 +372,7 @@ function mysterySheet() {
   if (first) { p.mystWeek = weekId(); addCoins(p, RULES.coins.mystery); saveShell(); refreshPills(); fx('chest'); confetti(reduceMotion); const g = document.getElementById('hGift'); if (g) g.classList.remove('ready'); }
   sheet('myst', `<div class="big-ic">🎁</div><h2>${t('mystTitle')}</h2>${first ? `<p class="chest-msg">${t('chestGot').replace('{n}', String(RULES.coins.mystery))}</p>` : ''}<p>${t('mystBody')}</p>
     <div class="labs in-sheet one">${labCard(lab, p)}</div><div class="row-btns"><button class="btn" data-close>${t('close')}</button></div>`);
-  $('.sheet').querySelectorAll<HTMLElement>('[data-lab]').forEach(b => b.onclick = () => { closeSheet(); enterWorld(lab); });
+  wireLabs($('.sheet'));
 }
 /** A certificate for finishing every lab of one subject. Shown on screen for a grown-up to screenshot. */
 function certSheet(z: ZoneState) {
@@ -390,7 +423,23 @@ function nextGrowthLine(p: Profile) {
   const n = growthNeeds(p)[st] - labsFinished(p), thing = t(('grow_' + GROWTH[st]) as Key);
   return t(n === 1 ? 'buddyNext1' : 'buddyNext').replace('{n}', String(n)).replace('{thing}', thing);
 }
+let sheruLine: keyof typeof SHERU = 'play', lastGreet = 0;
+/** Sheru talks to an Explorer: the bubble shows the words, the voice says them. Not over a lab or an open sheet. */
+function sheruSay(k: keyof typeof SHERU, mood: Mood = 'happy') {
+  if (current || opening || $('#islandHost').hidden) return;
+  sheruLine = k; buddySay(SHERU[k][getLang()], mood, 11_000);
+  if ($('#sheet').hidden) speak(SHERU[k][getLang()]);
+}
+function youngGreet(p: Profile, grew: boolean) {
+  const first = !p.met; if (first) { p.met = true; saveShell(); }
+  // Coming back from every game to the same greeting would be tiring, so it is at most once a minute. News is always told.
+  if (!first && !grew && Date.now() - lastGreet < 60_000) return;
+  lastGreet = Date.now();
+  const k = first ? 'hi' : grew ? 'grow' : chestReady(p) ? 'chest' : isWeekend() && p.mystWeek !== weekId() && mysteryLab(p) ? 'gift' : growthStage(p) >= GROWTH.length ? 'grown' : 'back';
+  setTimeout(() => { sheruSay(k, grew ? 'cheer' : 'wave'); if (grew) { confetti(reduceMotion, true); fx('grow'); } }, 700);
+}
 function buddyGreet(p: Profile, newStage: number) {
+  if (isYoung(p)) { youngGreet(p, !!newStage && p.grown !== undefined); return; }
   const name = p.name || t(p.band), h = new Date().getHours();
   if (!p.met) { p.met = true; saveShell(); setTimeout(() => buddySay(t('buddyHi').replace('{name}', name), 'wave', 9000), 700); return; }
   if (newStage && p.grown !== undefined) { setTimeout(() => { buddySay(t('buddyGrow').replace('{thing}', t(('grow_' + GROWTH[newStage - 1]) as Key)), 'cheer', 9000); confetti(reduceMotion, true); fx('grow'); }, 900); return; }
@@ -400,6 +449,11 @@ function buddyGreet(p: Profile, newStage: number) {
 }
 function buddyTap() {
   const p = active(); if (!p) return;
+  if (isYoung(p)) { // a tap while Sheru is talking says it again; after that, the next line
+    const next = (['play', 'great', 'love', 'roar'] as const)[cheerIx % 4], again = document.getElementById('hBubble')?.classList.contains('show');
+    if (!again) cheerIx++;
+    fx('tap'); sheruSay(again ? sheruLine : next, 'wave'); return;
+  }
   const lines = [nextGrowthLine(p), t('buddyC1'), isWeekend() ? t('buddyMyst') : t('buddyMystSoon'), t('buddyC2'), t('buddyC3'), t('buddyWear'), t('buddyC4')];
   fx('tap');
   buddySay(lines[cheerIx++ % lines.length], cheerIx % 2 ? 'cheer' : 'wave');
@@ -473,10 +527,12 @@ function hub() {
   const dl = dailyFor(p), dt = dl ? dailyText(dl, getLang()) : null;
   // The card shows only while today's ask is open. Once it is done (or every lab is finished) it leaves the hub:
   // the reward toast already said "Curio of the day ✓", and a finished card only takes room.
-  // Explorers can't read the ask yet: they get the lab's own picture and short name, and the big Go.
-  const young = p.band === 'explorer';
-  const daily = dt && !dl!.done ? `<div class="daily card"><span class="dic">${young ? dt.lab.icon : dt.icon}</span><div class="dtx"><small>${t('curioDay')}${young ? '' : ` · ${esc(dt.who)}`}</small><p>${esc(young ? dt.lab.name[getLang()] : dt.ask)}</p></div>
-       <button class="btn primary" data-lab="${dt.lab.id}">${young ? '▶' : dt.lab.icon} ${t('go')}</button></div>` : '';
+  // Explorers can't read the ask yet: they get one big Play button with the lab's own picture.
+  const young = isYoung(p), next = young ? nextLab(p) : undefined;
+  const daily = next ? `<button class="bigplay" data-lab="${next.id}" aria-label="${t('go')}: ${esc(nm(next.name))}"><span class="dic">${next.icon}</span><b>${esc(nm(next.name))}</b><span class="tri" aria-hidden="true">▶</span></button>`
+    : dt && !dl!.done ? `<div class="daily card"><span class="dic">${dt.icon}</span><div class="dtx"><small>${t('curioDay')} · ${esc(dt.who)}</small><p>${esc(dt.ask)}</p></div>
+       <button class="btn primary" data-lab="${dt.lab.id}">${dt.lab.icon} ${t('go')}</button></div>` : '';
+  const musicText = (on: boolean) => `${on ? '🎵' : '🔇'}${young ? '' : ` ${t(on ? 'musicOn' : 'musicOff')}`}`;
   $('#screen').innerHTML = `
     <div class="hub3d">
       <header class="topbar">
@@ -494,10 +550,10 @@ function hub() {
           <button class="chest ${chestReady(p) ? 'ready' : 'open'}" id="hChest" aria-label="${t('chestAria')}">${chestSvg(!chestReady(p))}</button></span>
         </div>
         ${daily}
-        <button class="btn" id="hAll">🗺️ ${t('allWorkshops')}</button>
-        <div class="hubrow"><button class="pill hrules" id="hRules">ℹ️ ${t('rulesBtn')}</button>
+        ${young ? '' : `<button class="btn" id="hAll">🗺️ ${t('allWorkshops')}</button>`}
+        <div class="hubrow">${young ? `<button class="pill hmap" id="hAll" aria-label="${t('allWorkshops')}">🗺️</button>` : `<button class="pill hrules" id="hRules">ℹ️ ${t('rulesBtn')}</button>`}
           ${canFullscreen() ? `<button class="pill hfull" id="hFull" aria-label="${t('fullScreen')}">⛶</button>` : ''}
-          <button class="pill hmusic" id="hMusic" aria-pressed="${S.sound && S.music !== false}" aria-label="${t('musicLbl')}">${S.sound && S.music !== false ? '🎵' : '🔇'} ${t(S.sound && S.music !== false ? 'musicOn' : 'musicOff')}</button></div>
+          <button class="pill hmusic" id="hMusic" aria-pressed="${S.sound && S.music !== false}" aria-label="${t('musicLbl')}">${musicText(S.sound && S.music !== false)}</button></div>
       </div>
     </div>`;
   $('#screen').classList.add('over-island');
@@ -507,7 +563,7 @@ function hub() {
   $('#hJournal').onclick = () => journal();
   $('#hParent').onclick = () => gate(() => { parentCorner(); maybeAskReview(); });
   $('#hAll').onclick = () => allWorkshops();
-  $('#hRules').onclick = () => rules();
+  const ru = document.getElementById('hRules'); if (ru) ru.onclick = () => rules(); // Explorers: on the players screen
   const full = document.getElementById('hFull'); if (full) full.onclick = () => toggleFullscreen();
   // Computers: icon-only buttons show their name on hover.
   document.querySelectorAll<HTMLElement>('#screen button[aria-label]:not([title])').forEach(b => b.title = b.getAttribute('aria-label')!);
@@ -515,12 +571,13 @@ function hub() {
     // Turning music on also turns sound back on, since music cannot play with all sound off.
     const on = !(S.sound && S.music !== false); S.music = on; if (on) S.sound = true; saveShell();
     music(on && !$('#islandHost').hidden);
-    const b = $('#hMusic'); b.setAttribute('aria-pressed', String(on)); b.textContent = `${on ? '🎵' : '🔇'} ${t(on ? 'musicOn' : 'musicOff')}`;
+    const b = $('#hMusic'); b.setAttribute('aria-pressed', String(on)); b.textContent = musicText(on);
   };
-  document.querySelectorAll<HTMLElement>('#hubFoot [data-lab]').forEach(b => b.onclick = () => enterWorld(LABS.find(l => l.id === b.dataset.lab)!));
+  wireLabs($('#hubFoot'));
   $('#hChest').onclick = () => chestSheet();
   const gift = document.getElementById('hGift'); if (gift) gift.onclick = () => mysterySheet();
   $('#hBuddy').onclick = () => buddyTap();
+  if (young) { const bb = $('#hBubble'); bb.classList.add('tappable'); bb.onclick = () => buddyTap(); }
   showIsland(true);
   island!.setZones(zoneStates(p));
   const st = growthStage(p), fresh = st > (p.grown || 0);
@@ -587,29 +644,32 @@ function zoneStates(p: Profile): ZoneState[] {
   return (Object.keys(ZONE_SUBJECT) as ZoneId[]).map(z => {
     const labs = zoneLabs(p, z);
     const done = labs.reduce((s, l) => s + labProgress(l, readSlot(p.id, l.world)), 0), tot = labs.reduce((s, l) => s + l.progress.total, 0);
-    return { id: z, label: t(z), progress: tot ? done / tot : 0, locked: !labs.length, badge: !labs.length ? t('soonBadge') : labs.some(l => NEW_LABS.has(l.id) && !labProgress(l, readSlot(p.id, l.world))) ? t('labNew') : undefined };
+    return { id: z, label: t(z), icon: isYoung(p) ? HOUSE[z] : undefined, progress: tot ? done / tot : 0, locked: !labs.length, badge: !labs.length ? t('soonBadge') : labs.some(l => NEW_LABS.has(l.id) && !labProgress(l, readSlot(p.id, l.world))) ? t('labNew') : undefined };
   });
 }
 function zoneSheet(z: ZoneId) {
   const p = active(); if (!p) return;
-  const labs = zoneLabs(p, z), soon = COMING[p.band].filter(c => ZONE_OF[c.subject] === z);
-  sheet('zone', `<h2>${t(z)}</h2><div class="labs in-sheet">${openFirst(labs).map(l => labCard(l, p)).join('')}${soon.map(soonCard).join('')}</div>
-    <div class="row-btns"><button class="btn primary" data-close>${t('close')}</button></div>`);
-  $('.sheet').querySelectorAll<HTMLElement>('[data-lab]').forEach(b => b.onclick = () => { closeSheet(); enterWorld(LABS.find(l => l.id === b.dataset.lab)!); });
+  const young = isYoung(p), labs = zoneLabs(p, z), soon = young ? [] : COMING[p.band].filter(c => ZONE_OF[c.subject] === z);
+  sheet('zone', `<h2>${young ? `${HOUSE[z]} ` : ''}${t(z)}</h2><div class="labs in-sheet">${openFirst(labs).map(l => labCard(l, p)).join('')}${soon.map(soonCard).join('')}</div>
+    <div class="row-btns"><button class="btn primary" data-close>${closeText(p)}</button></div>`);
+  if (young) speak(spoken(z));
+  wireLabs($('.sheet'));
 }
 const SUBJ_ORDER: Lab['subject'][] = ['colour', 'chem', 'phy', 'math', 'bio'];
 const SUBJ_ICON: Record<string, string> = { colour: '🎨', chem: '⚗️', phy: '⚡', math: '🔢', bio: '🌱' };
 function allWorkshops() {
   const p = active(); if (!p) return;
-  const mine = labsFor(p.band);
-  const body = SUBJ_ORDER.map(sj => {
+  const mine = labsFor(p.band), young = isYoung(p);
+  // Explorers: one wall of pictures, no subject headings and nothing they can't open yet.
+  const body = young ? `<div class="labs in-sheet">${openFirst(mine).map(l => labCard(l, p)).join('')}</div>` : SUBJ_ORDER.map(sj => {
     const labs = mine.filter(l => l.subject === sj), soon = COMING[p.band].filter(c => c.subject === sj); if (!labs.length && !soon.length) return '';
     const fin = labs.filter(l => labProgress(l, readSlot(p.id, l.world)) >= l.progress.total).length;
     return `<h3 class="subjhead s-${sj}"><span>${SUBJ_ICON[sj]} ${t(('subj_' + sj) as Key)}</span><small>${fin}/${labs.length} ⭐</small></h3>
       <div class="labs in-sheet">${openFirst(labs).map(l => labCard(l, p)).join('')}${soon.map(soonCard).join('')}</div>`;
   }).join('');
-  sheet('all', `<h2>${t('allWorkshops')}</h2>${body}<div class="row-btns"><button class="btn primary" data-close>${t('close')}</button></div>`);
-  $('.sheet').querySelectorAll<HTMLElement>('[data-lab]').forEach(b => b.onclick = () => { closeSheet(); enterWorld(LABS.find(l => l.id === b.dataset.lab)!); });
+  sheet('all', `<h2>${young ? '🗺️ ' : ''}${t('allWorkshops')}</h2>${body}<div class="row-btns"><button class="btn primary" data-close>${closeText(p)}</button></div>`);
+  if (young) speak(SHERU.pick[getLang()]);
+  wireLabs($('.sheet'));
 }
 function showIsland(on: boolean) {
   const host = $('#islandHost');
@@ -639,6 +699,7 @@ function enterWorld(lab: Lab) {
 
 function openWorld(lab: Lab) {
   const p = active(); if (!p || current) return;
+  silence();
   const patch: Record<string, unknown> = lab.world !== 'colour'
     ? { tab: lab.id, sound: S.sound, voice: S.voice !== false }
     : { mode: p.band, lang: S.lang, sound: S.sound };
@@ -652,7 +713,16 @@ function openWorld(lab: Lab) {
   setWorldLang(S.lang);
   frame = mountWorld($('#worldHost'), lab.world);
   refreshPills();
-  if (!(p.ex || []).includes(lab.id) && EXAMPLES[lab.id]) { (p.ex = p.ex || []).push(lab.id); saveShell(); setTimeout(() => current && example(current.lab, true), 700); }
+  if (!(p.ex || []).includes(lab.id) && EXAMPLES[lab.id]) { (p.ex = p.ex || []).push(lab.id); saveShell(); setTimeout(() => current && help(current.lab, true), 700); }
+}
+
+let stopHand: (() => void) | null = null;
+/** Explorers are shown, not told: a hand points at what to tap and one short line is said. Everyone else gets the worked example. */
+function help(lab: Lab, first = false) {
+  const win = frame?.contentWindow;
+  if (!isYoung(active()) || !win || !HOW[lab.id]) { example(lab, first); return; }
+  stopHand?.();
+  stopHand = pointHand(win, () => speak(HOW[lab.id][getLang()]), () => { stopHand = null; silence(); });
 }
 
 /** A worked example for the lab, shown the first time a player opens it and from the "?" button. */
@@ -685,6 +755,7 @@ function pointControls() {
 
 function leaveWorld() {
   if (!current) return;
+  stopHand?.(); silence();
   try { const raw = localStorage.getItem(WORLD_SAVE_KEY[current.world]); storeWorldSave(current.pid, current.world, raw); } catch { /* ignore */ }
   unmountWorld(frame); frame = null; current = null;
   $('#world').hidden = true; $('#screen').hidden = false;
@@ -901,22 +972,22 @@ function emailAsk() {
   };
 }
 
-/** First launch: three picture cards instead of a page of rules. "How to play" still opens the full rules. */
+/** Before the first Tinkerer or Inventor starts: three picture cards instead of a page of rules. "How to play" still opens the full rules. */
 const OB: { ic: string; tk: Key; bk: Key; bg: string }[] = [
   { ic: mascot('wave'), tk: 'ob1T', bk: 'ob1B', bg: 'linear-gradient(160deg,#bfe9ff,#7fd0c9)' },
   { ic: '🪙', tk: 'ob2T', bk: 'ob2B', bg: 'linear-gradient(160deg,#fff1bf,#ffcf5c)' },
   { ic: '❤️', tk: 'ob3T', bk: 'ob3B', bg: 'linear-gradient(160deg,#ffd9e2,#ff9fb4)' },
 ];
-function onboard(i = 0) {
+function onboard(then: () => void, i = 0) {
   const c = OB[i], last = i === OB.length - 1;
   const dots = OB.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('');
   sheet('rules', `<div class="ob-art" style="background:${c.bg}" aria-hidden="true"><span>${c.ic}</span></div>
     <p class="ob-step">${t('obStep').replace('{n}', String(i + 1))}</p><h2>${t(c.tk)}</h2><p class="ob-body">${t(c.bk)}</p>
     <div class="ob-dots" aria-hidden="true">${dots}</div>
     <div class="row-btns ob-btns">${last ? '' : `<button class="btn" id="obSkip">${t('obSkip')}</button>`}<button class="btn primary" id="${last ? 'ruOk' : 'obNext'}">${t(last ? 'obGo' : 'obNext')}</button></div>`);
-  const done = () => { S.seenRules = true; saveShell(); closeSheet(); };
+  const done = () => { S.seenRules = true; saveShell(); closeSheet(); then(); };
   if (last) $('#ruOk').onclick = done;
-  else { $('#obNext').onclick = () => onboard(i + 1); $('#obSkip').onclick = done; }
+  else { $('#obNext').onclick = () => onboard(then, i + 1); $('#obSkip').onclick = done; }
 }
 
 /** The "how it works" page: shown once on first launch, and from the player screen and Journal. */
@@ -1102,7 +1173,7 @@ function sheet(kind: string, html: string) {
   const opened = Date.now();
   w.onclick = e => { if (e.target === w && Date.now() - opened > 500) closeSheet(); };
 }
-function closeSheet() { const w = $('#sheet'); if (!w) return; const was = !w.hidden; w.hidden = true; w.dataset.kind = ''; syncBanner(!$('#islandHost').hidden); if (was) replayToasts(); }
+function closeSheet() { const w = $('#sheet'); if (!w) return; const was = !w.hidden; w.hidden = true; if (was) silence(); w.dataset.kind = ''; syncBanner(!$('#islandHost').hidden); if (was) replayToasts(); }
 
 /** Toasts showing when a sheet opens would sit over its title: they wait, and show again when the sheet closes (if still fresh). */
 let held: { msg: string; at: number }[] = [];

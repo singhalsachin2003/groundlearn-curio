@@ -20,7 +20,7 @@ SEEN = """sel => { const e = document.querySelector(sel), r = e.getBoundingClien
 async def one(b, lang, name, full, left):
     pg = await b.new_page(viewport={'width': full[0], 'height': full[1]}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.route('https://curio.test/', lambda r: r.fulfill(body=DIST, content_type='text/html'))
-    await pg.goto('https://curio.test/'); await pg.click('#obSkip')
+    await pg.goto('https://curio.test/'); await pg.wait_for_selector('#pAdd')
     if lang == 'hi': await pg.click('#pLang')
     await pg.evaluate("Math.random = () => 0.83") # seventy-seven × eight: as long as the question gets
     await pg.click('#pTell'); await pg.wait_for_selector('#gIn'); await pg.wait_for_timeout(100)
