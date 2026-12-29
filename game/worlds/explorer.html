@@ -593,6 +593,15 @@ function runHome(i) {
 
 /* test hooks used by the app's smoke test */
 window.__curio = { tab: tab, round: function () { return cur; }, solve: function () { if (solver) solver(); }, next: function () { if (!$('win').hidden) $('wgo').click(); } };
+/* Curio app: where the pointing hand goes (first visit and "?"), and whether the task is still being said. See src/hand.ts. */
+window.__curioHand = {
+  targets: function () {
+    if (busy || !hinter || !$('win').hidden) return [];
+    return hinter().map(function (q) { return q && document.querySelector(q); }).filter(function (el) { return el && !el.classList.contains('used'); })
+      .map(function (el) { var r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  },
+  talking: function () { return !!(voice && !voice.paused && !voice.ended) || !!(window.speechSynthesis && speechSynthesis.speaking); }
+};
 window.__curioDispose = function () { try { speechSynthesis.cancel(); if (voice) voice.pause(); } catch (e) {} };
 setVoice(voiceOn);
 var go = firstOpen(); start(go < 0 ? Math.floor(Math.random() * G.n) : go);

@@ -601,6 +601,16 @@ function checkPaint(p) {
   if (!S.found.has(id)) { if (!goal || id === goal) discover(id, BOWL.clone().setY(1.2)); } else if (lastAgain !== id + S.total) { lastAgain = id + S.total; toast(nm(D[id]) + ' ' + tx('again')); sfx.again(); }
 }
 let lastAgain = '';
+/* Curio app: where the pointing hand goes for Explorers (first visit and "?"): the pots Kavya's colour still needs. See src/hand.ts. */
+window.__curioHand = {
+  targets() {
+    const goal = S.scene === 'paint' && currentGoal(); if (!goal || !$('discOverlay').hidden || !$('jOverlay').hidden) return [];
+    const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
+    return ORDER.map((p, i) => ({ p, g: pots[i] })).filter(o => (S.counts[o.p] || 0) < (D[goal].recipe[o.p] || 0))
+      .map(o => { o.g.getWorldPosition(v).project(camera); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; });
+  },
+  talking: () => !!(voice && !voice.paused && !voice.ended) || !!(window.speechSynthesis && speechSynthesis.speaking)
+};
 window.__colourTest = { // test hook: set the bowl, then check it as if paint p just landed
   paint(counts, p) { S.counts = Object.assign({}, counts); S.total = Object.values(counts).reduce((a, b) => a + b, 0); checkPaint(p); return { found: [...S.found], wrong: wrongBowl }; },
   wash() { wash(); return { wrong: wrongBowl }; }

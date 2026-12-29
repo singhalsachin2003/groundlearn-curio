@@ -410,4 +410,6 @@ const HI: Record<Key, string> = {
 let lang: Lang = 'en';
 export function setLang(l: Lang) { lang = l; document.documentElement.lang = l; }
 export function getLang(): Lang { return lang; }
+/** The text as written, before American English: recorded voice lines are looked up by it. */
+export const spoken = (k: Key): string => (lang === 'hi' ? HI : EN)[k];
 export function t(k: Key): string { return lang === 'hi' ? HI[k] : us(EN[k]); }

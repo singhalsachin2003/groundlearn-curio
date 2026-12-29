@@ -6,7 +6,8 @@ from playwright.async_api import async_playwright
 
 HERE = pathlib.Path(__file__).resolve().parent
 WEB = '--web' in sys.argv
-ARGS = [a for a in sys.argv[1:] if a != '--web']
+ONLY = next((a[5:] for a in sys.argv if a in ('--vp=phone', '--vp=desk')), '')  # one screen size, so the two can run side by side
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
 DIST = None if WEB else (HERE.parent / 'dist' / 'index.html').read_text()
 WEB_DIR = HERE.parent / 'dist-web'
 URL = 'https://curio.test/play/curio-island/' if WEB else 'https://curio.test/'
@@ -41,6 +42,8 @@ async def run_vp(b, name, w, h):
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+    # Every recorded line the island plays, by its text (labs play theirs from their own page).
+    await pg.add_init_script("if (window === window.top) { window.__said = []; const P = Audio.prototype.play; Audio.prototype.play = function () { const e = Object.entries(window.curioVO || {}).find(([, v]) => v === this.src); window.__said.push(e ? e[0].slice(3) : '?'); return P.call(this); }; }")
     await serve(pg)
     await pg.goto(URL)
     await pg.wait_for_timeout(500)
@@ -110,8 +113,11 @@ async def run_vp(b, name, w, h):
     for _ in range(3): await pg.evaluate("window.curioWorld.answer(false)")
     h = await pg.evaluate("window.__shell.active().hearts"); check(h == 5, 'explorer loses no hearts on wrong answers')
     check(not await pg.locator('#hHearts').is_visible(), 'explorer sees no hearts counter')
-    await pg.click('#hAll', force=True); n_labs = await pg.locator('.sheet [data-lab]').count(); check(n_labs == 14, f'explorer sees {n_labs} playable labs (Colour Studio and thirteen of their own)'); check(await pg.locator('.sheet .lab.soon').count() == 2, 'explorer sees two coming-soon labs'); check(await pg.locator('.sheet [data-lab="float"]').count() == 0, 'a coming-soon lab cannot be opened'); check(await pg.locator('.sheet [data-lab="forge"]').count() == 0, 'explorer does not see Inventor labs'); await shot('7b-all-explorer')
-    await pg.click('.sheet [data-lab="colour"]'); await pg.wait_for_timeout(3000); check(await dismiss(pg), 'worked example shows on first visit'); await shot('8-colour')
+    await pg.click('#hAll', force=True); n_labs = await pg.locator('.sheet [data-lab]').count(); check(n_labs == 14, f'explorer sees {n_labs} playable labs (Colour Studio and thirteen of their own)'); check(await pg.locator('.sheet .lab.soon').count() == 0, 'explorer sees no coming-soon labs'); check(await pg.locator('.sheet .lab.young .stars').count() == 14, 'explorer cards show stars, not counts'); check(await pg.locator('.sheet [data-lab="float"]').count() == 0, 'a coming-soon lab cannot be opened'); check(await pg.locator('.sheet [data-lab="forge"]').count() == 0, 'explorer does not see Inventor labs'); await shot('7b-all-explorer')
+    # Not reading yet: a pointing hand instead of the written example, and a voice for Sheru, the houses and the labs.
+    said = await pg.evaluate("window.__said"); check(said[0] == 'Hi! I am Sheru the lion. Tap a house to play!' and 'Which game shall we play?' in said, 'explorer: Sheru talks on the island')
+    HAND = "!!document.querySelector('.world-frame')?.contentDocument.querySelector('#curioHand.on')"
+    await pg.click('.sheet [data-lab="colour"]'); await pg.wait_for_selector('.world-frame'); await pg.wait_for_function(HAND); await pg.wait_for_timeout(1200); check(await pg.locator('#sheet').is_hidden(), 'explorer: no written example on a first visit'); await shot('8-colour')
     # Colour Studio: while Kavya asks for orange, a pink mix is a wrong try and is not ticked off.
     CT = "document.querySelector('.world-frame').contentWindow.__colourTest"
     r = await pg.evaluate(f"{CT}.paint({{ red: 1, white: 1 }}, 'white')"); check(r['wrong'] and 'pink' not in r['found'], 'colour studio: a colour other than the goal is a wrong try and is not discovered')
@@ -120,8 +126,11 @@ async def run_vp(b, name, w, h):
     # Explorer labs: six rounds each, solved through the world's hook; wrong answers never cost hearts.
     WJ = "document.querySelector('.world-frame').contentWindow.__curio"
     for lab in ('fizz', 'seesaw', 'bulb', 'scales', 'baby', 'pond', 'share', 'clock', 'pattern', 'daynight', 'mix', 'states', 'count'):
-        await pg.click('#hAll', force=True); await pg.click(f'.sheet [data-lab="{lab}"]'); await pg.wait_for_timeout(1800); await dismiss(pg)
+        await pg.click('#hAll', force=True); await pg.click(f'.sheet [data-lab="{lab}"]'); await pg.wait_for_selector('.world-frame'); await pg.wait_for_function(HAND); await pg.wait_for_timeout(600)
         if lab == 'fizz':
+            await pg.wait_for_function("window.__said.includes('Tap two things to put them in the bowl!')"); check(True, 'explorer: the lab says what to do')
+            await pg.frame_locator('.world-frame').locator('#goal').click(); check(not await pg.evaluate(HAND), 'explorer: the hand goes at the first tap')
+            await pg.click('#wHelp'); await pg.wait_for_function(HAND); check(await pg.locator('#sheet').is_hidden(), 'explorer: ? brings the hand back')
             await shot('7c-fizz'); MU = "document.querySelector('.world-frame').contentDocument.getElementById('mute')"
             await pg.evaluate(f"{MU}.click()"); check(await pg.evaluate(f"{MU}.getAttribute('aria-pressed')") == 'true', 'Explorer voice can be muted'); await shot('7d-muted')
             await pg.evaluate(f"{MU}.click()"); check(await pg.evaluate(f"{MU}.getAttribute('aria-pressed')") == 'false', 'Explorer voice can be turned back on')
@@ -222,8 +231,8 @@ async def run_vp(b, name, w, h):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
-        await run_vp(b, 'phone', 390, 844)
-        await run_vp(b, 'desk', 1280, 800)
+        if ONLY != 'desk': await run_vp(b, 'phone', 390, 844)
+        if ONLY != 'phone': await run_vp(b, 'desk', 1280, 800)
         await b.close()
 
 asyncio.run(main())
