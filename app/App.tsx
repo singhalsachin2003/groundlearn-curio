@@ -31,6 +31,7 @@ const bannerView = () => (bannerMod === undefined ? (bannerMod = load('Banner mo
 const billing = () => (buyMod === undefined ? (buyMod = load('Purchases module', () => require('./src/purchases') as PurchasesMod)) : buyMod);
 import { onCrash, reportError, LAST_ERROR_KEY } from './src/crash';
 import { CONFIG } from './src/config';
+import { startAgeCheck } from './src/age/ageCheck';
 import { Component, type ReactNode } from 'react';
 
 // The library's class typing collapses to `never` under current TypeScript; describe what we use.
@@ -118,6 +119,9 @@ function App() {
       setBoot(bootScript(latestSave.current));
     })();
     try { NavigationBar.setVisibilityAsync('hidden').catch(() => {}); } catch (e) { reportError(e, 'Navigation bar'); }
+    // The age check US state laws ask apps to make. The answer changes nothing here: every player is already treated as a
+    // child, so the result is dropped. It never reaches the game, the ads or the save.
+    void startAgeCheck();
     // Ads start a moment after launch so a problem there can never stop the app opening.
     const t = setTimeout(() => { try { ads()?.initAds().catch(e => reportError(e, 'Ads')); } catch (e) { reportError(e, 'Ads'); } }, 1500);
     AsyncStorage.getItem(LAST_ERROR_KEY).then(v => { if (v) { console.warn('Last error:', v); AsyncStorage.removeItem(LAST_ERROR_KEY).catch(() => {}); } }).catch(() => {});

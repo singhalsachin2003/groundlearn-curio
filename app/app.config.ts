@@ -16,7 +16,7 @@ const config: ExpoConfig = {
   name: 'Curio Island',
   slug: 'curio-island',
   owner: 'singhalsachin2003s-team',
-  version: '0.2.5',
+  version: '0.2.6',
   orientation: 'default',
   icon: './assets/icon.png',
   userInterfaceStyle: 'dark',
@@ -27,6 +27,8 @@ const config: ExpoConfig = {
     // WebView that follows the window size, and orientation is 'default' (all four),
     // which iPad multitasking requires. Needs 13" iPad screenshots in App Store Connect.
     supportsTablet: true,
+    // Lets the app ask Apple for the age range US state laws cover (src/age).
+    entitlements: { 'com.apple.developer.declared-age-range': true },
     config: { usesNonExemptEncryption: false },
     // The game is fully in English and Hindi; declaring both makes the App Store list Hindi too.
     infoPlist: { CFBundleLocalizations: ['en', 'hi'] },

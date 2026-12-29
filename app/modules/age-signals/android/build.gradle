@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.agesignals'
+version = '1.0.0'
+
+android {
+  namespace 'expo.modules.agesignals'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // 0.0.6 is the first version that can say whether sharing is mandatory for this user, so
+  // nobody else is asked. expo-age-range 58 carries 0.0.4, which cannot.
+  implementation 'com.google.android.play:age-signals:0.0.6'
+}
