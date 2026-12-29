@@ -6,7 +6,7 @@ export type Lang = 'en' | 'hi';
 const EN = {
   whoPlaying: 'Who is playing?',
   addPlayer: 'Add a player',
-  newPlayer: 'New player',
+  newPlayer: 'New player', npGrown: 'For a grown-up to fill in',
   name: 'Name',
   namePh: 'Type a name',
   pickAvatar: 'Pick a buddy',
@@ -209,7 +209,7 @@ export type Key = keyof typeof EN;
 const HI: Record<Key, string> = {
   whoPlaying: 'कौन खेल रहा है?',
   addPlayer: 'नया खिलाड़ी जोड़ो',
-  newPlayer: 'नया खिलाड़ी',
+  newPlayer: 'नया खिलाड़ी', npGrown: 'बड़े इसे भरें',
   name: 'नाम',
   namePh: 'नाम लिखो',
   pickAvatar: 'अपना साथी चुनो',

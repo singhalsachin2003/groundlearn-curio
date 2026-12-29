@@ -22,6 +22,14 @@ export const SHERU = {
   pick: { en: 'Which game shall we play?', hi: 'कौन सा खेल खेलें?' },
 } satisfies Record<string, Line>;
 
+/** Said when someone adds a player: choosing an age needs reading, so it is a grown-up's job. */
+export const ASK_GROWN: Line = { en: 'Ask a grown-up to help you!', hi: 'किसी बड़े से मदद माँगो!' };
+
+/** How fast the recordings play for Explorers. English is at half speed, asked for after listening to them on 29 Dec 2026;
+ * the pitch stays the same. The Explorer world reads it too (`curioVoiceRate`). */
+export const VOICE_RATE = { en: 0.5, hi: 1 };
+(window as unknown as Record<string, unknown>).curioVoiceRate = VOICE_RATE;
+
 /** What to do in each lab, said with the pointing hand on a first visit and from the "?" button. */
 export const HOW: Record<string, Line> = {
   colour: { en: 'Tap a paint pot, then tap another one!', hi: 'एक रंग छुओ, फिर दूसरा रंग छुओ!' },
@@ -61,8 +69,8 @@ export function speak(text: string, done?: () => void, max = 2500) {
   const end = () => { clip = null; clearTimeout(timer); const go = waiting; waiting = null; go?.(); };
   try {
     const src = (window as unknown as { curioVO?: Record<string, string> }).curioVO?.[`${getLang()}:${text}`];
-    if (src) { clip = new Audio(src); clip.onended = clip.onerror = end; const mine = clip; mine.play()?.catch(() => { if (clip === mine) end(); }); return; } // refused before the first tap: carry on
+    if (src) { clip = new Audio(src); clip.defaultPlaybackRate = clip.playbackRate = VOICE_RATE[getLang()]; clip.onended = clip.onerror = end; const mine = clip; mine.play()?.catch(() => { if (clip === mine) end(); }); return; } // refused before the first tap: carry on
     if (!window.speechSynthesis) { end(); return; }
-    const u = new SpeechSynthesisUtterance(text); u.lang = getLang() === 'hi' ? 'hi-IN' : 'en-IN'; u.rate = 0.85; u.pitch = 1.15; u.onend = u.onerror = end; speechSynthesis.speak(u);
+    const u = new SpeechSynthesisUtterance(text); u.lang = getLang() === 'hi' ? 'hi-IN' : 'en-IN'; u.rate = getLang() === 'hi' ? 0.85 : VOICE_RATE.en; u.pitch = 1.15; u.onend = u.onerror = end; speechSynthesis.speak(u);
   } catch { end(); }
 }

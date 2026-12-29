@@ -15,9 +15,9 @@ async def run(b, name, platform, ads):
     await pg.add_init_script(f"""window.__CURIO_PLATFORM = {json.dumps(platform)}; window.__CURIO_ADS = {json.dumps(ads)};
       window.__sent = []; window.ReactNativeWebView = {{ postMessage: s => window.__sent.push(JSON.parse(s)) }};""")
     await pg.route('https://curio.test/', lambda r: r.fulfill(body=DIST, content_type='text/html'))
-    await pg.goto('https://curio.test/'); await pg.wait_for_selector('#obNext')
-    for _ in range(2): await pg.click('#obNext')
-    await pg.click('#ruOk'); await pg.click('#pAdd'); await pg.fill('#npName', 'Manan'); await pg.click('[data-band="inventor"]'); await pg.click('#npGo')
+    await pg.goto('https://curio.test/'); await pg.wait_for_selector('#pAdd')
+    await pg.click('#pAdd'); await pg.fill('#npName', 'Manan'); await pg.click('[data-band="inventor"]'); await pg.click('#npGo')
+    for s in ('#obNext', '#obNext', '#ruOk'): await pg.click(s)
     await pg.wait_for_selector('.hub3d'); await pg.wait_for_timeout(600)
     sent = await pg.evaluate("window.__sent.filter(m => m.t === 'banner').map(m => m.mode)")
     want_banner = platform == 'android' and ads

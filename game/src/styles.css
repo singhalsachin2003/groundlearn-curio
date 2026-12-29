@@ -409,3 +409,4 @@ s.was{text-decoration-thickness:2px;opacity:.7;font-weight:600;margin-right:2px}
 .bubble.show.tappable{pointer-events:auto;cursor:pointer}
 @media (max-height:500px) and (orientation:landscape){.bigplay{min-height:52px;padding:4px 6px 4px 12px;flex:1 1 auto}.bigplay .dic{font-size:30px}.bigplay .tri{width:42px;height:42px;font-size:20px}}
 @media (prefers-reduced-motion:reduce){.picked{animation:none;outline:4px solid #ffb423}}
+.npgrown{margin:0;font-weight:700;font-size:15px}

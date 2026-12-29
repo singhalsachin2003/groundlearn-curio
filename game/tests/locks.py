@@ -16,9 +16,10 @@ async def setup(b, locks, band='inventor'):
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     if locks: await pg.add_init_script("window.__CURIO_LOCKS = true; window.__CURIO_PLATFORM = 'ios'; window.__CURIO_ADS = false; window.__CURIO_OFFER_CODES = true;")
     await pg.route('https://curio.test/', lambda r: r.fulfill(body=DIST, content_type='text/html'))
-    await pg.goto('https://curio.test/'); await pg.wait_for_selector('#obNext')
-    for _ in range(2): await pg.click('#obNext')
-    await pg.click('#ruOk'); await pg.click('#pAdd'); await pg.fill('#npName', 'Manan'); await pg.click(f'[data-band="{band}"]'); await pg.click('#npGo')
+    await pg.goto('https://curio.test/'); await pg.wait_for_selector('#pAdd')
+    await pg.click('#pAdd'); await pg.fill('#npName', 'Manan'); await pg.click(f'[data-band="{band}"]'); await pg.click('#npGo')
+    if band != 'explorer':  # the picture cards about coins and hearts
+        for s in ('#obNext', '#obNext', '#ruOk'): await pg.click(s)
     await pg.wait_for_selector('.hub3d'); await pg.wait_for_timeout(400)
     return pg, errs
 

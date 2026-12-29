@@ -18,7 +18,7 @@ import { LICENSES } from './licenses';
 import { HERO, FACTS, factOfDay } from './home';
 import { sfx, type Fx, today, hintUse, hintCounts, markPlayed, streakOf, badgeFor, raiseBadge, STREAK_GIFTS, badgesOf, BADGE_ICON, BADGE_COINS, STICKERS, STICKER_COST, stickersOf, addSticker, confetti, music } from './fun';
 import { labOpen } from './access';
-import { SHERU, HOW, HOUSE, speak, silence } from './young';
+import { SHERU, ASK_GROWN, HOW, HOUSE, speak, silence } from './young';
 import { pointHand } from './hand';
 import { dailyFor, dailyProgress, dailyText, labsFor } from './daily';
 
@@ -181,7 +181,7 @@ export function start(el: HTMLElement) {
     answer(correct: boolean, lab?: string) {
       const p = active(); if (!p) return;
       const sj = LABS.find(l => l.id === lab)?.subject; if (sj) { const q = (p.quiz ||= {}); const c = (q[sj] ||= [0, 0]); c[1]++; if (correct) c[0]++; saveShell(); }
-      if (correct) { addCoins(p, RULES.coins.correct); toast(`+${RULES.coins.correct} ${t('plusCoins')} · ${t('correct')}`); }
+      if (correct) { addCoins(p, RULES.coins.correct); toast(isYoung(p) ? `+${RULES.coins.correct} 🪙` : `+${RULES.coins.correct} ${t('plusCoins')} · ${t('correct')}`); }
       else if (p.band !== 'explorer') { loseHeart(p); toast(`−1 ❤️ ${t('lostHeart')}`, 'bad'); }
       if (!correct && p.band !== 'explorer' && ++missesThisVisit === 2) setTimeout(() => { toast(`💡 ${t('hintNudge')}`); try { document.querySelector<HTMLIFrameElement>('.world-frame')?.contentDocument?.getElementById('mHintBtn')?.classList.add('nudge'); } catch { /* the world is closing */ } }, 1400);
       refreshPills();
@@ -196,7 +196,6 @@ export function start(el: HTMLElement) {
   // Free players get 10 minutes a day without internet (ads pay for the game); Ad-free players are never limited.
   startOfflineGuard(() => realAds && adsOn && !S.adFree, msg => toast(msg));
   if (active()) hub(); else players();
-  if (!S.seenRules) setTimeout(onboard, 400);
   send({ t: 'ready' });
 }
 
@@ -225,7 +224,7 @@ function rewardDiff(world: WorldId, oldRaw: string | null, newRaw: string | null
   }
   // One toast for everything this save earned (the Curio of the day included), so rewards don't stack over the level's card.
   const daily = dailyProgress(p, moved);
-  if (gained > 0) { addCoins(p, gained); toast(`+${gained + (daily ? RULES.coins.daily : 0)} ${t('plusCoins')} · ${notes[0]}${daily ? ` · ${t('curioDay')} ✓` : ''}`); played(p); if (notes.includes(t('levelDone'))) setTimeout(() => offerDouble(p, gained), 2700); }
+  if (gained > 0) { addCoins(p, gained); toast(isYoung(p) ? `+${gained + (daily ? RULES.coins.daily : 0)} 🪙${daily ? ' ⭐' : ''}` : `+${gained + (daily ? RULES.coins.daily : 0)} ${t('plusCoins')} · ${notes[0]}${daily ? ` · ${t('curioDay')} ✓` : ''}`); played(p); if (notes.includes(t('levelDone'))) setTimeout(() => offerDouble(p, gained), 2700); }
   if (notes.includes(t('levelDone'))) { confetti(reduceMotion, true); fx('win'); } else if (gained > 0) fx('coin'); // side bursts: keep the quiz in the middle clear
   refreshPills();
 }
@@ -283,10 +282,11 @@ function players() {
 }
 
 function newPlayer() {
-  showIsland(false);
+  showIsland(false); speak(ASK_GROWN[getLang()]);
   let avatar = AVATARS[S.profiles.length % AVATARS.length], band: Band | null = null;
   $('#screen').innerHTML = `
     <section class="center form">
+      <p class="npgrown">👪 ${t('npGrown')}</p>
       <h1>${t('newPlayer')}</h1>
       <label class="lbl" for="npName">${t('name')}</label>
       <input id="npName" class="input" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="${t('namePh')}">
@@ -301,7 +301,12 @@ function newPlayer() {
   document.querySelectorAll<HTMLElement>('[data-av]').forEach(b => b.onclick = () => { hideKeys(); avatar = b.dataset.av!; document.querySelectorAll('[data-av]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   document.querySelectorAll<HTMLElement>('[data-band]').forEach(b => b.onclick = () => { hideKeys(); band = b.dataset.band as Band; document.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); sync(); });
   $('#npCancel').onclick = () => players();
-  const go = () => { if (!band) return; addProfile(name.value, avatar, band); hub(); };
+  const go = () => {
+    if (!band) return; const b = band, add = () => { addProfile(name.value, avatar, b); hub(); };
+    silence();
+    // The picture cards are about coins and hearts. Explorers never lose hearts and can't read them: Sheru tells them what to do.
+    if (S.seenRules || b === 'explorer') add(); else onboard(add);
+  };
   $('#npGo').onclick = go;
   name.onkeydown = e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); hideKeys(); go(); };
 }
@@ -311,8 +316,10 @@ const isYoung = (p: Profile | null) => p?.band === 'explorer';
 /** Open a lab from a card. An Explorer hears its name first, while the card bounces. */
 function pick(lab: Lab, from?: HTMLElement) {
   if (!isYoung(active()) || !labOpen(lab.id)) { closeSheet(); enterWorld(lab); return; }
+  const go = () => { closeSheet(); enterWorld(lab); };
+  if (from?.classList.contains('picked')) { silence(); go(); return; } // a second tap doesn't wait for the name
   from?.classList.add('picked');
-  speak(lab.name[getLang()], () => { closeSheet(); enterWorld(lab); }, 1500);
+  speak(lab.name[getLang()], go, 4000);
 }
 const wireLabs = (box: HTMLElement) => box.querySelectorAll<HTMLElement>('[data-lab]').forEach(b => b.onclick = () => pick(LABS.find(l => l.id === b.dataset.lab)!, b));
 const closeText = (p: Profile) => `${isYoung(p) ? '✕ ' : ''}${t('close')}`;
@@ -420,7 +427,7 @@ let sheruLine: keyof typeof SHERU = 'play', lastGreet = 0;
 /** Sheru talks to an Explorer: the bubble shows the words, the voice says them. Not over a lab or an open sheet. */
 function sheruSay(k: keyof typeof SHERU, mood: Mood = 'happy') {
   if (current || opening || $('#islandHost').hidden) return;
-  sheruLine = k; buddySay(SHERU[k][getLang()], mood);
+  sheruLine = k; buddySay(SHERU[k][getLang()], mood, 11_000);
   if ($('#sheet').hidden) speak(SHERU[k][getLang()]);
 }
 function youngGreet(p: Profile, grew: boolean) {
@@ -965,22 +972,22 @@ function emailAsk() {
   };
 }
 
-/** First launch: three picture cards instead of a page of rules. "How to play" still opens the full rules. */
+/** Before the first Tinkerer or Inventor starts: three picture cards instead of a page of rules. "How to play" still opens the full rules. */
 const OB: { ic: string; tk: Key; bk: Key; bg: string }[] = [
   { ic: mascot('wave'), tk: 'ob1T', bk: 'ob1B', bg: 'linear-gradient(160deg,#bfe9ff,#7fd0c9)' },
   { ic: '🪙', tk: 'ob2T', bk: 'ob2B', bg: 'linear-gradient(160deg,#fff1bf,#ffcf5c)' },
   { ic: '❤️', tk: 'ob3T', bk: 'ob3B', bg: 'linear-gradient(160deg,#ffd9e2,#ff9fb4)' },
 ];
-function onboard(i = 0) {
+function onboard(then: () => void, i = 0) {
   const c = OB[i], last = i === OB.length - 1;
   const dots = OB.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('');
   sheet('rules', `<div class="ob-art" style="background:${c.bg}" aria-hidden="true"><span>${c.ic}</span></div>
     <p class="ob-step">${t('obStep').replace('{n}', String(i + 1))}</p><h2>${t(c.tk)}</h2><p class="ob-body">${t(c.bk)}</p>
     <div class="ob-dots" aria-hidden="true">${dots}</div>
     <div class="row-btns ob-btns">${last ? '' : `<button class="btn" id="obSkip">${t('obSkip')}</button>`}<button class="btn primary" id="${last ? 'ruOk' : 'obNext'}">${t(last ? 'obGo' : 'obNext')}</button></div>`);
-  const done = () => { S.seenRules = true; saveShell(); closeSheet(); };
+  const done = () => { S.seenRules = true; saveShell(); closeSheet(); then(); };
   if (last) $('#ruOk').onclick = done;
-  else { $('#obNext').onclick = () => onboard(i + 1); $('#obSkip').onclick = done; }
+  else { $('#obNext').onclick = () => onboard(then, i + 1); $('#obSkip').onclick = done; }
 }
 
 /** The "how it works" page: shown once on first launch, and from the player screen and Journal. */

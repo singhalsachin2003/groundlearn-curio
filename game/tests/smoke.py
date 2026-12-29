@@ -50,11 +50,12 @@ async def run_vp(b, name, w, h):
     async def shot(n):
         try: await pg.screenshot(path=str(OUT / f'{name}-{n}.png'), timeout=60000)
         except Exception as e: print('note · screenshot skipped', n)
+    await pg.wait_for_selector('#pAdd'); check(await pg.locator('#sheet').is_hidden(), 'first launch opens on the players screen, with no cards to read')
+    await shot('1-players')
+    await pg.click('#pAdd'); await pg.fill('#npName', 'Manan'); await pg.click('[data-band="inventor"]'); await shot('1b-new-player'); await pg.click('#npGo')
     await pg.wait_for_selector('#obNext'); await shot('0-rules')
     for _ in range(2): await pg.click('#obNext')
     await pg.click('#ruOk')
-    await shot('1-players')
-    await pg.click('#pAdd'); await pg.fill('#npName', 'Manan'); await pg.click('[data-band="inventor"]'); await pg.click('#npGo')
     await pg.wait_for_selector('.hub3d'); await pg.wait_for_timeout(800); await shot('2-hub')
     await pg.evaluate("(() => { const p = window.__shell.active(); p.daily = { day: new Date().toLocaleDateString('en-CA'), lab: 'nets', done: false }; })()")
     # Enter Cube Nets and fold the cross: first level done + first net found.
@@ -107,7 +108,7 @@ async def run_vp(b, name, w, h):
       await pg.click('#pcBuy'); await pg.wait_for_selector('#emSkip'); await shot('6b-email'); await pg.fill('#emIn', 'nope'); await pg.click('#emGo'); check(await pg.locator('#emErr').is_visible(), 'bad email is refused'); await pg.click('#emSkip'); await pg.wait_for_timeout(900)
     if not WEB: txt = await pg.inner_text('.sheet'); check('Ad-free is on' in txt, 'Ad-free purchase (browser stand-in)')
     await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
-    # Second player in the Explorer band sees Colour Studio only.
+    # Second player in the Explorer band starts straight away: no cards about hearts, no hearts.
     await pg.click('#hWho'); await pg.click('#pAdd'); await pg.fill('#npName', 'Tara'); await pg.click('[data-band="explorer"]'); await pg.click('#npGo')
     await pg.wait_for_selector('.hub3d'); await pg.wait_for_timeout(800); await shot('7-hub-explorer')
     for _ in range(3): await pg.evaluate("window.curioWorld.answer(false)")
@@ -115,14 +116,9 @@ async def run_vp(b, name, w, h):
     check(not await pg.locator('#hHearts').is_visible(), 'explorer sees no hearts counter')
     await pg.click('#hAll', force=True); n_labs = await pg.locator('.sheet [data-lab]').count(); check(n_labs == 14, f'explorer sees {n_labs} playable labs (Colour Studio and thirteen of their own)'); check(await pg.locator('.sheet .lab.soon').count() == 0, 'explorer sees no coming-soon labs'); check(await pg.locator('.sheet .lab.young .stars').count() == 14, 'explorer cards show stars, not counts'); check(await pg.locator('.sheet [data-lab="float"]').count() == 0, 'a coming-soon lab cannot be opened'); check(await pg.locator('.sheet [data-lab="forge"]').count() == 0, 'explorer does not see Inventor labs'); await shot('7b-all-explorer')
     # Not reading yet: a pointing hand instead of the written example, and a voice for Sheru, the houses and the labs.
-    said = await pg.evaluate("window.__said"); check(said[0] == 'Hi! I am Sheru the lion. Tap a house to play!' and 'Which game shall we play?' in said, 'explorer: Sheru talks on the island')
+    said = await pg.evaluate("window.__said"); check(said[0] == 'Ask a grown-up to help you!' and 'Hi! I am Sheru the lion. Tap a house to play!' in said and 'Which game shall we play?' in said, 'explorer: Sheru talks on the island')
     HAND = "!!document.querySelector('.world-frame')?.contentDocument.querySelector('#curioHand.on')"
-    await pg.click('.sheet [data-lab="colour"]'); await pg.wait_for_selector('.world-frame'); await pg.wait_for_function(HAND); await pg.wait_for_timeout(1200); check(await pg.locator('#sheet').is_hidden(), 'explorer: no written example on a first visit'); await shot('8-colour')
-    # Colour Studio: while Kavya asks for orange, a pink mix is a wrong try and is not ticked off.
-    CT = "document.querySelector('.world-frame').contentWindow.__colourTest"
-    r = await pg.evaluate(f"{CT}.paint({{ red: 1, white: 1 }}, 'white')"); check(r['wrong'] and 'pink' not in r['found'], 'colour studio: a colour other than the goal is a wrong try and is not discovered')
-    r = await pg.evaluate(f"{CT}.wash()"); check(not r['wrong'], 'colour studio: washing the bowl starts a fresh try')
-    await pg.evaluate("document.getElementById('wBack').click()"); await pg.wait_for_selector('.hub3d')
+    await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
     # Explorer labs: six rounds each, solved through the world's hook; wrong answers never cost hearts.
     WJ = "document.querySelector('.world-frame').contentWindow.__curio"
     for lab in ('fizz', 'seesaw', 'bulb', 'scales', 'baby', 'pond', 'share', 'clock', 'pattern', 'daynight', 'mix', 'states', 'count'):
@@ -130,14 +126,32 @@ async def run_vp(b, name, w, h):
         if lab == 'fizz':
             await pg.wait_for_function("window.__said.includes('Tap two things to put them in the bowl!')"); check(True, 'explorer: the lab says what to do')
             await pg.frame_locator('.world-frame').locator('#goal').click(); check(not await pg.evaluate(HAND), 'explorer: the hand goes at the first tap')
-            await pg.click('#wHelp'); await pg.wait_for_function(HAND); check(await pg.locator('#sheet').is_hidden(), 'explorer: ? brings the hand back')
+            await pg.click('#wHelp'); await pg.wait_for_function(HAND); check(await pg.locator('#sheet').is_hidden(), 'explorer: no written example, and ? brings the hand back')
             await shot('7c-fizz'); MU = "document.querySelector('.world-frame').contentDocument.getElementById('mute')"
             await pg.evaluate(f"{MU}.click()"); check(await pg.evaluate(f"{MU}.getAttribute('aria-pressed')") == 'true', 'Explorer voice can be muted'); await shot('7d-muted')
             await pg.evaluate(f"{MU}.click()"); check(await pg.evaluate(f"{MU}.getAttribute('aria-pressed')") == 'false', 'Explorer voice can be turned back on')
         for i in range(10):
+            # Everything a child can tap has a recorded name, and so does every line the lab says.
+            await pg.evaluate("(() => { const w = document.querySelector('.world-frame').contentWindow; w.__sayLog ||= []; w.__sayLog.push(...[...w.document.querySelectorAll('#tray .big[aria-label]:not(#add):not(#sub)')].map(b => b.getAttribute('aria-label'))); })()")
             await pg.evaluate(f"{WJ}.solve()"); await pg.wait_for_timeout(2200); await pg.evaluate(f"{WJ}.next()"); await pg.wait_for_timeout(300)
+        quiet = await pg.evaluate("[...new Set(document.querySelector('.world-frame').contentWindow.__sayLog)].filter(x => !window.curioVO['en:' + x])"); check(not quiet, f'explorer {lab}: every name and line has a recording {quiet[:5]}')
         await pg.evaluate("document.getElementById('wBack').click()"); await pg.wait_for_selector('.hub3d')
         await pg.click('#hAll', force=True); prog = await pg.inner_text(f'.sheet [data-lab="{lab}"] .cnt'); check(prog.startswith('10/10'), f'explorer {lab} finished 10/10'); await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
+    # Colour Studio for Explorers: a few words, pictures, a pointing hand, and everything said has a recording.
+    await pg.click('#hAll', force=True); await pg.click('.sheet [data-lab="colour"]'); await pg.wait_for_selector('.world-frame'); await pg.wait_for_function(HAND); fr = pg.frame_locator('.world-frame'); CW = "document.querySelector('.world-frame').contentWindow"
+    check(await fr.locator('#goalText').inner_text() == 'Make orange!', 'explorer colour studio: a short ask'); await shot('7e-colour')
+    quiet = await pg.evaluate(f"{CW}.__colourTest.lines().flatMap(([e, h]) => ['en:' + e, 'hi:' + h]).filter(k => !window.curioVO[k])"); check(not quiet, f'explorer colour studio: every line is recorded in English and Hindi {quiet[:5]}')
+    await pg.evaluate(f"(() => {{ const w = {CW}; const A = w.Audio; w.__rates = []; w.Audio = function (s) {{ const a = new A(s); a.addEventListener('play', () => w.__rates.push(a.playbackRate)); return a; }}; }})()")
+    async def pots(keys):
+        for k in keys: await pg.evaluate(f"{CW}.dispatchEvent(new ({CW}).KeyboardEvent('keydown', {{ key: '{k}' }}))"); await pg.wait_for_timeout(900)
+    BOWL = f"!!{CW}.document.querySelector('#mixbar:not(.empty)')"
+    await pots('13'); check(await pg.evaluate(BOWL) and await fr.locator('#goalText').inner_text() == 'Make orange!', 'explorer colour studio: another colour is a wrong try')
+    await pg.wait_for_function('!' + BOWL, timeout=8000); check(True, 'explorer colour studio: the bowl clears itself after a wrong try')
+    await pots('12')
+    await fr.locator('#keepBtn').wait_for(); await shot('7f-colour-found'); check('Orange' in await fr.locator('#discModal').inner_text(), 'explorer colour studio: red and yellow make orange'); await fr.locator('#keepBtn').click()
+    check(await fr.locator('#goalText').inner_text() == 'Make green!', 'explorer colour studio: on to the next colour')
+    rates = await pg.evaluate(f"{CW}.__rates"); check(rates and all(x == .5 for x in rates), f'explorer: the English voice plays at half speed {rates}')
+    await pg.evaluate("document.getElementById('wBack').click()"); await pg.wait_for_selector('.hub3d')
     # Players keep separate saves.
     await pg.click('#hWho'); await pg.click('.player >> text=Manan'); await pg.wait_for_selector('.hub3d')
     await pg.click('#hAll', force=True); prog = await pg.inner_text('.sheet [data-lab="nets"] .cnt'); check(prog.startswith('1/6'), 'Manan keeps his own progress')
@@ -161,6 +175,13 @@ async def run_vp(b, name, w, h):
     for lab in ('atom', 'kitchen', 'mirror'): check(await pg.locator(f'.sheet [data-lab="{lab}"]').count() == 1, f'tinkerer sees {lab}')
     check(await pg.locator('.sheet [data-lab="forge"]').count() == 0, 'tinkerer does not see Inventor labs')
     await shot('10-all-tinkerer')
+    await pg.click('.sheet [data-lab="colour"]'); await pg.wait_for_selector('.world-frame'); await dismiss(pg); await shot('8-colour')
+    # Colour Studio: while Kavya asks for orange, a pink mix is a wrong try and is not ticked off.
+    CT = "document.querySelector('.world-frame').contentWindow.__colourTest"
+    r = await pg.evaluate(f"{CT}.paint({{ red: 1, white: 1 }}, 'white')"); check(r['wrong'] and 'pink' not in r['found'], 'colour studio: a colour other than the goal is a wrong try and is not discovered')
+    r = await pg.evaluate(f"{CT}.wash()"); check(not r['wrong'], 'colour studio: washing the bowl starts a fresh try')
+    await pg.evaluate("document.getElementById('wBack').click()"); await pg.wait_for_selector('.hub3d')
+    await pg.click('#hAll', force=True)
     await pg.click('.sheet [data-lab="atom"]'); await pg.wait_for_timeout(2500); check(await dismiss(pg), 'worked example shows on first visit'); await shot('11-atom')
     for e in ('H', 'H'): await pg.evaluate(f"{WJ}.atom._add('{e}')"); await pg.wait_for_timeout(250)
     await pg.wait_for_timeout(1200); st = await pg.evaluate(f"{WJ}.atom._state()"); check(st['won'] and st['formula'] == 'H₂', 'atom snap level 1 solved'); await shot('12-atom-won')

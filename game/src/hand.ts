@@ -22,7 +22,7 @@ export function pointHand(win: Window, speak: () => void, onStop: () => void): (
     clearTimeout(tapTimer); tapTimer = window.setTimeout(() => el.classList.add('tap'), 600);
   };
   const mover = window.setInterval(step, 1500);
-  const talker = window.setInterval(() => { waited += 250; if (spoken || (hook.talking() && waited < 6000)) return; spoken = true; clearInterval(talker); speak(); }, 250);
+  const talker = window.setInterval(() => { waited += 250; if (spoken || (hook.talking() && waited < 12000)) return; spoken = true; clearInterval(talker); speak(); }, 250);
   const stop = () => { clearInterval(mover); clearInterval(talker); clearTimeout(tapTimer); d.removeEventListener('pointerdown', stop, true); el.remove(); onStop(); };
   d.addEventListener('pointerdown', stop, true);
   step(); return stop;

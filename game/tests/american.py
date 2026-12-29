@@ -17,9 +17,10 @@ async def setup(b, band, locale, zone, name='Grey'):
     # A line without a recording falls back to the device's voice, which the Android app does not have.
     await pg.add_init_script("if (window === window.top) { window.__unrecorded = []; const S = window.speechSynthesis; if (S) S.speak = u => { window.__unrecorded.push(u.text); u.onend?.(); }; }")
     await pg.route('https://curio.test/', lambda r: r.fulfill(body=DIST, content_type='text/html'))
-    await pg.goto('https://curio.test/'); await pg.wait_for_selector('#obNext')
-    for _ in range(2): await pg.click('#obNext')
-    await pg.click('#ruOk'); await pg.click('#pAdd'); await pg.fill('#npName', name); await pg.click(f'[data-band="{band}"]'); await pg.click('#npGo')
+    await pg.goto('https://curio.test/'); await pg.wait_for_selector('#pAdd')
+    await pg.click('#pAdd'); await pg.fill('#npName', name); await pg.click(f'[data-band="{band}"]'); await pg.click('#npGo')
+    if band != 'explorer':  # the picture cards about coins and hearts
+        for s in ('#obNext', '#obNext', '#ruOk'): await pg.click(s)
     await pg.wait_for_selector('.hub3d'); await pg.wait_for_timeout(400); return ctx, pg, errs
 
 async def leave(pg):
