@@ -118,6 +118,17 @@ async def main():
         await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
         await pg.click('#hAll', force=True); check(await pg.locator('.sheet .tag.lock').count() == 0, 'unlocked: no lab is locked'); await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
         check(not errs, f'no page errors {errs[:2]}'); await pg.close()
+        # --- iOS while a parent's approval of the locks is awaited (app/src/age/changePolicy.ts): as before 0.2.4, every lab open and nothing to buy.
+        pg, errs = await setup(b, True)
+        locks = lambda v: pg.evaluate(f"window.curioNative.receive({{ t: 'locks', value: {v} }})")
+        cards = lambda: pg.locator('.sheet .tag.lock').count()
+        close = lambda: pg.evaluate("document.querySelector('#sheet [data-close]').click()")
+        await locks('false'); await pg.click('#hAll', force=True); check(await cards() == 0, 'awaiting approval: no lab is locked'); await close()
+        await enter(pg, 'graph'); check(await pg.locator('.world-frame').count() == 1 and await sheet_kind(pg) != 'lock', 'awaiting approval: a lab outside the free 15 opens'); await back(pg)
+        await parent(pg); check(await pg.locator('#pcTrial, #pcBuy, #pcOffer').count() == 0, 'awaiting approval: Parent Corner sells nothing')
+        await locks('true'); await pg.wait_for_timeout(300); check(await pg.locator('#pcTrial').count() == 1 and await pg.locator('#pcBuy').count() == 1, 'approved while Parent Corner is open: the trial and the unlock appear'); await close()
+        await pg.click('#hAll', force=True); check(await cards() > 0, 'approved: the labs lock'); await close()
+        check(not errs, f'no page errors (approval) {errs[:2]}'); await pg.close()
         # --- Default build (Android / browser): nothing locked
         pg, errs = await setup(b, False)
         await seed(pg, 'inventor', {'tab': 'nets', 'netsLevel': 3, 'netsDone': {'0': True, '1': True}}, 'launch', ['nets'])

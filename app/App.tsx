@@ -32,6 +32,7 @@ const billing = () => (buyMod === undefined ? (buyMod = load('Purchases module',
 import { onCrash, reportError, LAST_ERROR_KEY } from './src/crash';
 import { CONFIG } from './src/config';
 import { startAgeCheck } from './src/age/ageCheck';
+import { loadHeld, watchChange } from './src/age/changeApproval';
 import { Component, type ReactNode } from 'react';
 
 // The library's class typing collapses to `never` under current TypeScript; describe what we use.
@@ -92,7 +93,9 @@ function App() {
   // rebuilt from this, not from the save read at launch, which would undo every level finished since the app opened.
   const latestSave = useRef('{}');
   const [gen, setGen] = useState(0);
-  const bootScript = (save: string) => `window.__CURIO_SAVE = ${save}; window.__CURIO_PLATFORM = '${Platform.OS}'; window.__CURIO_ADS = ${!!ads()?.available}; window.__CURIO_LOCKS = ${CONFIG.locked}; window.__CURIO_CODES = ${CONFIG.codesOn}; window.__CURIO_OFFER_CODES = ${CONFIG.offerCodesOn}; window.__CURIO_TRIAL_DAYS = ${CONFIG.trialDays}; window.__CURIO_VERSION = ${JSON.stringify(Constants.expoConfig?.version || '')}; true;`;
+  const held = useRef(false); // iOS: the locks wait for a parent's approval (src/age/changePolicy.ts)
+  const locks = () => CONFIG.locked && !held.current;
+  const bootScript = (save: string) => `window.__CURIO_SAVE = ${save}; window.__CURIO_PLATFORM = '${Platform.OS}'; window.__CURIO_ADS = ${!!ads()?.available}; window.__CURIO_LOCKS = ${locks()}; window.__CURIO_CODES = ${CONFIG.codesOn}; window.__CURIO_OFFER_CODES = ${CONFIG.offerCodesOn}; window.__CURIO_TRIAL_DAYS = ${CONFIG.trialDays}; window.__CURIO_VERSION = ${JSON.stringify(Constants.expoConfig?.version || '')}; true;`;
   const restartGame = useCallback(() => { setBoot(bootScript(latestSave.current)); setGen(g => g + 1); }, []);
   const adFree = useRef(false);
   const adFreeUntil = useRef(0); // a promo code's end (ms); 0 = Ad-free is for good, or off
@@ -107,8 +110,10 @@ function App() {
 
   // Load the saved game before the page starts, so it can read it synchronously.
   useEffect(() => {
+    let gone = false, stopWatching = () => {};
     (async () => {
-      const [save, af] = await Promise.all([AsyncStorage.getItem(SAVE_KEY), AsyncStorage.getItem(ADFREE_KEY)]);
+      const [save, af, wait] = await Promise.all([AsyncStorage.getItem(SAVE_KEY), AsyncStorage.getItem(ADFREE_KEY), loadHeld()]);
+      held.current = wait;
       // Saved as '1' (for good), 't:<ms>' (a promo code, until then) or '0'. A promo that ended while offline does not count.
       const until = af?.startsWith('t:') ? Number(af.slice(2)) : 0;
       adFree.current = af === '1' || (until > Date.now());
@@ -117,15 +122,16 @@ function App() {
       // and whether labs outside the free ones are locked (iOS).
       latestSave.current = save || '{}';
       setBoot(bootScript(latestSave.current));
+      if (!gone) stopWatching = watchChange(() => adFree.current, v => { held.current = v; toGame({ t: 'locks', value: locks() }); });
     })();
     try { NavigationBar.setVisibilityAsync('hidden').catch(() => {}); } catch (e) { reportError(e, 'Navigation bar'); }
-    // The age check US state laws ask apps to make. The answer changes nothing here: every player is already treated as a
-    // child, so the result is dropped. It never reaches the game, the ads or the save.
+    // The age check US state laws ask apps to make. The range changes nothing here: every player is already treated as a
+    // child, so the result is dropped. (watchChange asks Apple separately whether a parent must approve the locks.) It never reaches the game, the ads or the save.
     void startAgeCheck();
     // Ads start a moment after launch so a problem there can never stop the app opening.
     const t = setTimeout(() => { try { ads()?.initAds().catch(e => reportError(e, 'Ads')); } catch (e) { reportError(e, 'Ads'); } }, 1500);
     AsyncStorage.getItem(LAST_ERROR_KEY).then(v => { if (v) { console.warn('Last error:', v); AsyncStorage.removeItem(LAST_ERROR_KEY).catch(() => {}); } }).catch(() => {});
-    return () => clearTimeout(t);
+    return () => { gone = true; stopWatching(); clearTimeout(t); };
   }, []);
 
   /** `until` is set when Ad-free comes from a promo code that ends then; leave it out for a purchase (for good). */
@@ -150,6 +156,7 @@ function App() {
     let m: FromGame; try { m = JSON.parse(e.nativeEvent.data); } catch { return; }
     switch (m.t) {
       case 'ready':
+        toGame({ t: 'locks', value: locks() }); // the answer may have come while the page was loading
         toGame({ t: 'adFree', value: adFree.current, price: price.current, was: wasPrice.current, until: adFreeUntil.current || undefined });
         try { billing()?.initPurchases(setAdFree, end => toGame({ t: 'trial', end })).catch(e => reportError(e, 'Purchases')); } catch (e) { reportError(e, 'Purchases'); }
         break;
