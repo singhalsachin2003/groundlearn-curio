@@ -109,6 +109,7 @@ export function start(el: HTMLElement) {
   onNative(m => {
     if (m.t === 'rewarded' && !m.ok && m.why) lastAdWhy = m.why.slice(0, 200);
     if (m.t === 'adFree') { S.adFree = m.value; S.adFreeUntil = m.value && m.until ? m.until : 0; refreshOfflineGuard(); syncBanner(!$('#islandHost').hidden); if (m.price) { price = m.price; wasPrice = m.was || ''; } saveShell(); refreshPills(); if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') parentCorner(); }
+    if (m.t === 'locks' && !$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') parentCorner();
     if (m.t === 'purchase' && !m.ok && m.message) toast(m.message);
     // A purchase or trial that did not go through: redraw Parent Corner so its buttons work again.
     if (m.t === 'purchase' && !m.ok) { trialAsked = false; if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') parentCorner(); }

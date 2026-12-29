@@ -30,6 +30,8 @@ export type FromNative =
   | { t: 'purchase'; ok: boolean; message?: string }
   /** The 7-day trial's end as the store reports it (0 = never started). */
   | { t: 'trial'; end: number }
+  /** iOS: whether labs outside the free ones are locked. Off while a parent's approval is awaited (app/src/age/changePolicy.ts). */
+  | { t: 'locks'; value: boolean }
   | { t: 'back' };
 
 import { initWebAds, webInterstitial, webRewarded, webBanner, type WebAdsConfig } from './webads';
@@ -45,7 +47,7 @@ export const isIOS = W.__CURIO_PLATFORM === 'ios';
 /** False when the app around the game has no ads (iOS): every ad offer and the Ad-free upgrade are then hidden. In a browser, ads are simulated. */
 export const adsOn = W.__CURIO_ADS !== false;
 /** Free version (the iOS app): 15 free labs, a 7-day trial and a one-time "whole island" unlock. Android and the browser keep every lab open. */
-export const locksOn = W.__CURIO_LOCKS === true;
+export let locksOn = W.__CURIO_LOCKS === true;
 /** The public web version (groundlearn.com/play/curio-island/). */
 export const isWeb = !rn && W.__CURIO_PLATFORM === 'web';
 /** Real ads can be shown: in the app, or on the web once an ad client is set (otherwise the web shows no ad offers). */
@@ -62,7 +64,7 @@ export const trialDays = Number(W.__CURIO_TRIAL_DAYS) || 7;
 
 const handlers: ((m: FromNative) => void)[] = [];
 export function onNative(fn: (m: FromNative) => void) { handlers.push(fn); }
-function deliver(m: FromNative) { handlers.forEach(h => h(m)); }
+function deliver(m: FromNative) { if (m.t === 'locks') locksOn = m.value; handlers.forEach(h => h(m)); }
 
 // The app calls window.curioNative.receive({...}) through injectJavaScript.
 (window as unknown as { curioNative: { receive(m: FromNative): void } }).curioNative = { receive: deliver };
