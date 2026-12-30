@@ -2,6 +2,7 @@
 Run after `npm run build`: python3 -I scripts/store_screenshots.py <out-dir> iphone,ipad   (Play: a-phone,a-tab7,a-tab10)
 Add `picks` as a third argument to take only the eight store scenes, already named for the store folders.
 Add `us` as well for the American set (American English, US coins and dollar prices).
+Add `noto=<path to NotoColorEmoji.ttf>` to draw Android's emoji on a Mac (the font: github.com/googlefonts/noto-emoji, 2D/fonts).
 Then copy them into app/store/screenshots-ios/{iphone,ipad}/ (see the README there). On iOS "All workshops" shows the free
 version, with its locks, and `iap-review` is Parent Corner with the trial and the unlock."""
 import sys, pathlib, asyncio, json
@@ -16,6 +17,9 @@ PICKS = {'hub': '01-hub', 'forge': '02-forge', 'colour': '03-colour', 'body': '0
 ONLY = PICKS if 'picks' in sys.argv[3:] else None
 US = 'us' in sys.argv[3:]
 PLACE = {'locale': 'en-US', 'timezone_id': 'America/New_York'} if US else {'locale': 'en-GB', 'timezone_id': 'Asia/Kolkata'}
+NOTO = next((a[5:] for a in sys.argv[3:] if a.startswith('noto=')), None)
+if NOTO: DIST = DIST.replace('system-ui', 'NotoShot,system-ui')
+NOTO_JS = """(() => { const f = new FontFace('NotoShot', 'url(https://curio.test/noto.ttf)', { unicodeRange: 'U+200D,U+20E3,U+2139,U+231A-23FF,U+2600-27BF,U+2B00-2BFF,U+FE0F,U+1F000-1FAFF' }); document.fonts.add(f); f.load(); })()"""
 PRICE = '$4.99' if US else '₹149'
 
 async def profile(pg, band, name):
@@ -62,6 +66,9 @@ async def run(b, dev):
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.add_init_script("window.__CURIO_PLATFORM = 'android'; window.__CURIO_ADS = false; window.__CURIO_LOCKS = false;" if dev.startswith('a-') else "window.__CURIO_PLATFORM = 'ios'; window.__CURIO_ADS = false; window.__CURIO_LOCKS = true; window.__CURIO_CODES = false; window.__CURIO_OFFER_CODES = true;")
     await pg.route('https://curio.test/', lambda r: r.fulfill(body=DIST, content_type='text/html'))
+    if NOTO:
+        await pg.route('https://curio.test/noto.ttf', lambda r: r.fulfill(path=NOTO, content_type='font/ttf', headers={'Access-Control-Allow-Origin': '*'}))
+        await pg.add_init_script(NOTO_JS)
     await pg.goto('https://curio.test/'); await pg.wait_for_selector('#pAdd')
     ios = not dev.startswith('a-'); want = lambda n: not ONLY or n in ONLY
     async def shot(n):
