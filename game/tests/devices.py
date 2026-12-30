@@ -85,10 +85,19 @@ async def tablet(b, w, h):
     for name in ('pythag', 'sound', 'moon', 'matter'): await lab(pg, name); r = await pg.evaluate(COVER); check(r == '', f'{w}x{h} {name}: the picture covers nothing {r}')
     check(not pg.errs, f'no page errors {pg.errs[:2]}'); await pg.context.close()
 
+# Fizz Kitchen on short tablets: the bowl, the two circles and the result stay inside their panel, before and after an answer.
+FIZZ = "()=>{const d=" + FRAME + ",s=d.getElementById('scene').getBoundingClientRect();return [...d.querySelectorAll('#scene .huge,#scene .it,#scene .q,#fin span,#fres')].map(e=>e.getBoundingClientRect()).filter(r=>r.height&&(r.top<s.top||r.bottom>s.bottom)).length}"
+async def fizz(b, w, h):
+    pg = await page(b, w, h); await play(pg, 'explorer'); await lab(pg, 'fizz')
+    n = await pg.evaluate(FIZZ); check(n == 0, f'{w}x{h} fizz: everything is inside the panel ({n} outside)')
+    await pg.evaluate("document.querySelector('.world-frame').contentWindow.__curio.solve()"); await pg.wait_for_timeout(650)
+    n = await pg.evaluate(FIZZ); check(n == 0, f'{w}x{h} fizz: still inside once the two are mixed ({n} outside)')
+    check(not pg.errs, f'no page errors {pg.errs[:2]}'); await pg.context.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader'])
-        await asyncio.gather(days(b), player(b)); await asyncio.gather(phone(b, 'inventor'), phone(b, 'tinkerer')); await asyncio.gather(tablet(b, 1376, 1000), tablet(b, 1180, 800)); await asyncio.gather(tablet(b, 1032, 1340), tablet(b, 375, 667))
+        await asyncio.gather(days(b), player(b)); await asyncio.gather(phone(b, 'inventor'), phone(b, 'tinkerer')); await asyncio.gather(tablet(b, 1376, 1000), tablet(b, 1180, 800)); await asyncio.gather(tablet(b, 1032, 1340), tablet(b, 375, 667)); await asyncio.gather(fizz(b, 960, 600), fizz(b, 1280, 800))
         await b.close()
     print('\nRESULT:', 'all ok' if not fails else f'{len(fails)} failed'); sys.exit(bool(fails))
 asyncio.run(main())
