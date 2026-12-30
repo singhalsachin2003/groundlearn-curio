@@ -616,10 +616,15 @@ function wash() {
    is not ticked off, and adding a paint or torch the asked-for colour does not use is a wrong try: it costs a heart like a wrong
    answer (the island never takes hearts from the Explorer band). Once every colour on a bench is found, mixing is free play. */
 let wrongBowl = false;
+/* Clears the bench on show. Also called on coming back to a bench, because a child may leave before the timer runs. */
+function clearWrong() {
+  if (S.scene === 'paint') { if (wrongBowl) wash(); return; }
+  const g = LIGHT_GOALS.find(id => !S.found.has(id)); if (g) ['r','g','b'].forEach(k => { if (S.torches[k] && !LIGHT_MIX[g].includes(k)) toggleTorch(k, true); });
+}
 /* Explorers hear about a wrong try instead of reading it, and the bowl or torch clears itself for the next one. */
 function wrongTry(msg) {
-  if (young()) setTimeout(() => { if (wrongBowl && S.scene === 'paint') wash(); const g = LIGHT_GOALS.find(id => !S.found.has(id)); if (S.scene === 'light' && g) ['r','g','b'].forEach(k => { if (S.torches[k] && !LIGHT_MIX[g].includes(k)) toggleTorch(k, true); }); }, 1800);
-  else toast(msg);  sfx.no(); say('Hmm, nothing special. Try again!', 'हम्म, कुछ ख़ास नहीं हुआ। फिर से करो!'); const c = window.curio; if (c && c.canAnswer && c.canAnswer()) c.answer(false, 'colour'); }
+  if (young()) setTimeout(clearWrong, 1800); else toast(msg);
+  sfx.no(); say('Hmm, nothing special. Try again!', 'हम्म, कुछ ख़ास नहीं हुआ। फिर से करो!'); const c = window.curio; if (c && c.canAnswer && c.canAnswer()) c.answer(false, 'colour'); }
 function checkPaint(p) {
   const goal = PAINT_GOALS.find(id => !S.found.has(id)) || null; // the paint goal, even if a drop lands just after a switch to the light wall
   if (goal && p && !wrongBowl && !D[goal].recipe[p]) { wrongBowl = true; wrongTry(tx('noPaint').replace('{p}', S.lang === 'hi' ? PIG[p].hi : PIG[p].en.toLowerCase())); return; }
@@ -805,6 +810,7 @@ function setScene(s) {
   paintG.visible = s === 'paint'; lightG.visible = s === 'light';
   const from = env, to = s === 'light' ? 1 : 0;
   tween(reduce ? 30 : 700, k => { const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; env = from + (to - from) * e; placeCamera(); });
+  if (young()) clearWrong();
   renderStatic();
 }
 
