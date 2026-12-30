@@ -147,6 +147,9 @@ async def run_vp(b, name, w, h):
     BOWL = f"!!{CW}.document.querySelector('#mixbar:not(.empty)')"
     await pots('13'); check(await pg.evaluate(BOWL) and await fr.locator('#goalText').inner_text() == 'Make orange!', 'explorer colour studio: another colour is a wrong try')
     await pg.wait_for_function('!' + BOWL, timeout=8000); check(True, 'explorer colour studio: the bowl clears itself after a wrong try')
+    # Leaving for the light wall before the bowl has cleared must not leave the paint pots dead.
+    await pots('3'); await pg.evaluate(f"{CW}.document.querySelector('[data-scene=light]').click()"); await pg.wait_for_timeout(2200)
+    await pg.evaluate(f"{CW}.document.querySelector('[data-scene=paint]').click()"); await pg.wait_for_timeout(700); check(not await pg.evaluate(BOWL), 'explorer colour studio: a wrong bowl is clear again after a visit to the light wall')
     await pots('12')
     await fr.locator('#keepBtn').wait_for(); await shot('7f-colour-found'); check('Orange' in await fr.locator('#discModal').inner_text(), 'explorer colour studio: red and yellow make orange'); await fr.locator('#keepBtn').click()
     check(await fr.locator('#goalText').inner_text() == 'Make green!', 'explorer colour studio: on to the next colour')
