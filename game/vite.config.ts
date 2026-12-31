@@ -72,7 +72,7 @@ function webHead(): Plugin {
 <meta name="mobile-web-app-capable" content="yes">
 <style>html,body{background:#141c35;margin:0}#app:empty::before{content:"Loading Curio Island…";display:grid;place-items:center;height:100vh;color:#f6ecd6;font:600 18px system-ui,sans-serif}#seo{text-align:left;padding:24px 16px 40px;color:#f6ecd6;font:16px/1.55 system-ui,sans-serif;-webkit-user-select:text;user-select:text}#seo h1{font-size:26px;line-height:1.2;margin:8px 0 12px}#seo h2{font-size:18px;margin:22px 0 6px;color:#ffd166}#seo p{margin:0 0 12px}#seo ul{margin:0 0 12px;padding-left:20px}#seo a{color:#ffd166}#seo .seo-load{font-weight:600;color:#b9bfd6;margin:0 0 8px}</style><noscript><style>#seo .seo-load{display:none}</style></noscript>
 <script>/* Phones go to the app. Crawlers, home-screen installs and ?web=1 keep the browser game. */
-(function(){try{var IOS_APP='https://apps.apple.com/app/id6838385970',ANDROID_APP='https://play.google.com/store/apps/details?id=com.groundlearn.curio';var ua=navigator.userAgent||'',s=window.sessionStorage;
+(function(){try{var IOS_APP='https://apps.apple.com/app/apple-store/id6838385970?pt=129851090&ct=website&mt=8',ANDROID_APP='https://play.google.com/store/apps/details?id=com.groundlearn.curio&referrer=utm_source%3Dwebsite%26utm_medium%3Dweb%26utm_campaign%3Dlaunch';var ua=navigator.userAgent||'',s=window.sessionStorage;
 if(/[?&]web=1(&|$)/.test(location.search))s.setItem('curio-web','1');
 if(s.getItem('curio-web')==='1'||/bot|crawl|spider|slurp|mediapartners|google-|lighthouse|preview/i.test(ua))return;
 if(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))return;
