@@ -339,6 +339,7 @@ s.was{text-decoration-thickness:2px;opacity:.7;font-weight:600;margin-right:2px}
 @media (prefers-reduced-motion:reduce){.gift.ready{animation:none}}
 /* tell a friend (Parent Corner) */
 .tell{background:#fff8e1;border:2px solid #f0d58a;border-radius:16px;padding:12px 14px}.tell h3{margin:0 0 4px}.tell .btn{margin-top:8px;min-height:44px}
+.moreapp{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin-top:8px;padding:10px 14px;border:2px solid #d9dcea;border-radius:14px;background:#fff;color:var(--ink);text-align:left}.moreapp span{flex:1}.moreapp b,.moreapp small{display:block}.moreapp i{font-size:24px;font-style:normal}
 .homefoot{flex-wrap:wrap;row-gap:0}
 .repsample{margin:4px 0 12px;padding:8px 10px;border:2px dashed var(--ink);border-radius:12px}
 .repgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.repgrid>div{background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:8px 4px}.repgrid b{display:block;font-size:20px}.repgrid small{display:block;font-size:11px}

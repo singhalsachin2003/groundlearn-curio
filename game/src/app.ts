@@ -1106,6 +1106,14 @@ function maybeAskReview() {
   setTimeout(() => { if (!$('#sheet').hidden && $('#sheet').dataset.kind === 'parent') send({ t: 'review' }); }, 1500);
 }
 
+/** GroundLearn's other apps. Shown only in Parent Corner, so always behind the parent gate. The links go to our own page,
+ * which opens the right store and tags the download as coming from Curio Island. */
+const MORE_APPS: { slug: string; name: string; blurb: Key }[] = [
+  { slug: 'logicubed', name: 'LogiCubed', blurb: 'moreLogi' },
+  { slug: 'otc-learn', name: 'OTC Learn', blurb: 'moreOtc' },
+  { slug: 'cornerstone', name: 'CornerStone', blurb: 'moreCorner' },
+];
+
 function parentCorner() {
   expireAdFree();
   const toggle = (id: string, on: boolean) => `<button class="tog" id="${id}" role="switch" aria-checked="${on}">${on ? t('on') : t('off')}</button>`;
@@ -1133,6 +1141,7 @@ function parentCorner() {
       <button class="link" id="pcPrivacy">${t('privacy')}</button>
       <section class="about"><h3>${t('aboutTitle')}</h3><p class="muted">${t('aboutBody')}</p><p class="muted">${t('aboutCredits')}</p><p class="muted">${t('aboutNote')}</p><p><b>${t('byGl')}</b> · © 2026</p><button class="link" id="pcLic">${t('licences')}</button></section>
       <section class="tell"><h3>💌 ${t('tellFriend')}</h3><p class="muted">${t('tellBody')}</p><button class="btn primary" id="pcTell">📤 ${t('tellBtn')}</button></section>
+      <section><h3>${t('moreApps')}</h3><p class="muted">${t('moreAppsNote')}</p>${MORE_APPS.map(a => `<button class="moreapp" data-more="${a.slug}"><span><b>${a.name}</b><small>${t(a.blurb)}</small></span><i aria-hidden="true">›</i></button>`).join('')}</section>
     </div>
     <div class="row-btns"><button class="btn primary" data-close>${t('close')}</button></div>`);
   document.getElementById('pcBuy')?.addEventListener('click', () => emailAsk());
@@ -1158,6 +1167,7 @@ function parentCorner() {
   document.querySelectorAll<HTMLElement>('[data-reset]').forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.reset); if (p) resetAsk(p); });
   document.querySelectorAll<HTMLElement>('[data-rep]').forEach(b => b.onclick = () => { const p = S.profiles.find(x => x.id === b.dataset.rep); if (p) report(p, !reportOpen()); });
   $('#pcPrivacy').onclick = () => send({ t: 'openUrl', url: PRIVACY_URL });
+  document.querySelectorAll<HTMLElement>('[data-more]').forEach(b => b.onclick = () => send({ t: 'openUrl', url: `https://groundlearn.com/get/${b.dataset.more}/?src=curio` }));
   $('#pcBug').onclick = () => reportProblem();
   $('#pcTell').onclick = () => send({ t: 'share', text: t('tellText') }); // already behind the parent gate
   $('#pcLic').onclick = () => sheet('licences', `<h2>${t('licences')}</h2>${LICENSES.map(l => `<h3>${esc(l.name)}</h3><pre class="lic">${esc(l.text)}</pre>`).join('')}<div class="row-btns"><button class="btn primary" data-close>${t('close')}</button></div>`);
