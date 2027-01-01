@@ -882,6 +882,9 @@ function lockSheet(labId: string) {
   $('#lkAsk').onclick = () => gate(parentCorner);
 }
 
+/** What a purchase gives and the button for it, for the highlighted card at the top of Parent Corner. The price is the store's own. */
+const buyBlock = (perks: Key[], label: Key) => `<ul class="perks">${perks.map(k => `<li>${t(k)}</li>`).join('')}</ul><button class="btn primary" id="pcBuy">${t(label)}${priceTag()}</button><p class="muted">${t('payOnce')}</p>`;
+
 /** Parent Corner on the free version (iOS): what is free, the 7-day trial and the one-time unlock, all behind the parent gate.
  * Before the trial starts it says how long it lasts, what locks again afterwards and what the unlock costs. */
 function fullSection() {
@@ -890,8 +893,8 @@ function fullSection() {
   const trial = end > now ? `<p class="trial">⏳ ${t('trialLeft').replace('{n}', left === 1 ? t('trialDay') : t('trialDays').replace('{n}', String(left))).replace('{date}', esc(when))}</p>`
     : end ? `<p class="muted">${t('trialOver')}</p>`
     : `<p class="muted">${price ? tn('trialNote').replace('{price}', priceHtml()) : tn('trialNote').replace('{price}, ', '')}</p><div class="row-btns left"><button class="btn" id="pcTrial">${tn('trialStart')}</button></div>`;
-  return `<section><h3>${t('fullTitle')}</h3>${S.adFree ? `<p>${t('fullOwned')}</p>`
-    : `<p class="muted">${t('fullFree').replace('{n}', String(FREE_LABS.size))}</p>${trial}<p class="muted">${t('fullNote')}</p><div class="row-btns left"><button class="btn primary" id="pcBuy">${t('fullBuy')}${priceTag()}</button></div>`}
+  return `<section${S.adFree ? '' : ' class="buycard"'}><h3>${t('fullTitle')}</h3>${S.adFree ? `<p>${t('fullOwned')}</p>`
+    : `${buyBlock(['perkLabs', 'perkReports', 'perkHearts'], 'fullBuy')}${trial}<p class="muted">${t('fullFree').replace('{n}', String(FREE_LABS.size))}</p>`}
     <button class="link" id="pcRestore">${t('restore')}</button>${offerCodesOn && !S.adFree ? ` <button class="link" id="pcOffer">${t('offerCodeBtn')}</button>` : ''}</section>`;
 }
 
@@ -1055,13 +1058,12 @@ function report(child: Profile, sample = false) {
 /** Android's Ad-free block: the one-time purchase, or "until {date}" while a promo code runs, and the code box. */
 function adFreeSection() {
   const promo = S.adFree && (S.adFreeUntil || 0) > Date.now();
-  const buy = `<div class="row-btns left"><button class="btn primary" id="pcBuy">${t('adFreeBuy')}${priceTag()}</button></div>`;
   const body = S.adFree && !promo ? `<p>${t('adFreeOwned')}</p>`
-    : `${promo ? `<p class="trial">🎟️ ${t('adFreePromo').replace('{date}', esc(fmtDate(S.adFreeUntil!)))}</p>` : ''}<p class="muted">${t('adFreeNote')}</p>${buy}`;
+    : `${promo ? `<p class="trial">🎟️ ${t('adFreePromo').replace('{date}', esc(fmtDate(S.adFreeUntil!)))}</p>` : ''}${buyBlock(['perkNoAds', 'perkOffline', 'perkHearts'], 'adFreeBuy')}`;
   const code = codesOn && !S.adFree ? `<section><h3>🎟️ ${t('codeTitle')}</h3><p class="muted">${t('codeNote')}</p>
     <input id="pcCode" class="input" type="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="${t('codePlaceholder')}" aria-label="${t('codeTitle')}">
     <div class="row-btns left"><button class="btn" id="pcRedeem">${t('codeBtn')}</button></div><p id="pcCodeMsg" role="status"></p></section>` : '';
-  return `<section><h3>${t('adFree')}</h3>${body}<button class="link" id="pcRestore">${t('restore')}</button>${offerCodesOn && !S.adFree ? ` <button class="link" id="pcOffer">${t('offerCodeBtn')}</button>` : ''}</section>${code}`;
+  return `<section${S.adFree && !promo ? '' : ' class="buycard"'}><h3>${t('adFree')}</h3>${body}<button class="link" id="pcRestore">${t('restore')}</button>${offerCodesOn && !S.adFree ? ` <button class="link" id="pcOffer">${t('offerCodeBtn')}</button>` : ''}</section>${code}`;
 }
 
 const SUPPORT_EMAIL = 'support@groundlearn.com';

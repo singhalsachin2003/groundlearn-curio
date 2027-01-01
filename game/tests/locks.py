@@ -92,6 +92,7 @@ async def main():
         check(await pg.locator('#pcAdH').count() == 0, 'no reward-ads switch without ads')
         # The report: a marked sample in the free version, never the child's own.
         check('Unlock Everything' in await pg.inner_text('#pcBuy'), 'the purchase is called Unlock Everything')
+        perks = await pg.locator('.buycard .perks li').all_inner_texts(); check(len(perks) == 3 and not any('ads' in x.lower() or 'offline' in x.lower() for x in perks), f'the card lists what the unlock gives on iOS {perks}')
         await pg.click('[data-rep]'); txt = await pg.inner_text('#sheet')
         check('Sample report' in txt and 'Aarav' in txt and 'Manan' not in txt, 'free version: a sample report, marked as one'); await pg.screenshot(path=str(OUT / 'report-sample.png'))
         check(await pg.locator('#repShare').count() == 0 and '₹149' in await pg.inner_text('#repBuy'), 'the sample offers the unlock and cannot be shared')

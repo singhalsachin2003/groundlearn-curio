@@ -39,7 +39,7 @@ async def run(b, name, ios):
     check('<s class="was">₹149</s> ₹99' in btn, f'{name}: sale shows ₹149 struck through, then ₹99')
     if ios:
         note = await pg.inner_html('.pc section')
-        check('<s class="was">₹149</s> ₹99' in note.split('pcTrial')[0], f'{name}: trial terms show the sale price the same way')
+        check(note.split('pcTrial')[0].count('<s class="was">₹149</s> ₹99') == 2, f'{name}: trial terms show the sale price the same way')
     await pg.locator('#pcBuy').scroll_into_view_if_needed(); await pg.screenshot(path=str(OUT / f'{name}-sale.png'))
     await pg.evaluate("document.querySelector('#sheet [data-close]').click()")
     # Sale over.

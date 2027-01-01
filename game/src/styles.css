@@ -134,6 +134,8 @@ h2{font-family:var(--f-display);font-weight:800;font-size:21px;line-height:1.2}
 .pc{display:flex;flex-direction:column;gap:14px}
 .pc section{border-top:1.5px solid var(--soft);padding-top:12px;display:flex;flex-direction:column;gap:6px}
 .pc h3{font-size:16px}
+.pc .buycard{background:var(--night2);color:#fff;border:2px solid var(--ink);border-radius:18px;padding:16px;gap:10px}.pc .buycard h3{font-size:21px;margin:0}.buycard p{margin:0}.buycard .muted{color:#d3d9f2}
+.buycard .perks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-weight:600}.perks li{display:flex;gap:10px}.perks li::before{content:'✓';color:var(--marigold);font-weight:800}
 .pc .kv{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}
 .pc .kv span{display:flex;flex-direction:column}
 .pc small{color:var(--muted);font-size:13px}
