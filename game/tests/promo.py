@@ -40,6 +40,7 @@ async def main():
         # --- Android / browser: promo code
         pg, errs = await setup(b, False)
         await parent(pg); await pg.screenshot(path=str(OUT / 'code-box.png'), full_page=True)
+        perks = await pg.locator('.buycard .perks li').all_inner_texts(); check(perks == ['No ads', 'Play offline with no daily limit', 'Hearts refill twice as fast'], f'the card lists what Ad-free gives on Android {perks}')
         check(await pg.locator('#pcOffer').count() == 0, 'no Apple offer-code button outside iOS')
         check(await pg.locator('#pcCode').count() == 1 and await pg.locator('#pcRedeem').count() == 1, 'Parent Corner has a promo code box')
         await pg.fill('#pcCode', 'x'); await pg.click('#pcRedeem')
