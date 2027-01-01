@@ -16,7 +16,7 @@ const config: ExpoConfig = {
   name: 'Curio Island',
   slug: 'curio-island',
   owner: 'singhalsachin2003s-team',
-  version: '0.2.6',
+  version: '0.2.7',
   orientation: 'default',
   icon: './assets/icon.png',
   userInterfaceStyle: 'dark',
