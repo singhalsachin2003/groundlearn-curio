@@ -101,6 +101,8 @@ async def run_vp(b, name, w, h):
     parts = a_txt.split('-'); a = T[parts[0]] + (W[parts[1]] if len(parts) > 1 else 0)
     await pg.fill('#gIn', str(a * W[b_txt])); await pg.click('#gOk')
     await pg.wait_for_selector('#pcPrivacy' if WEB else '#pcAdH'); await shot('6-parent')
+    links = await pg.evaluate("(() => { const got = [], open = window.open; window.open = u => { got.push(String(u)); return null; }; document.querySelectorAll('[data-more]').forEach(b => b.click()); window.open = open; return got; })()")
+    check(links == [f'https://groundlearn.com/get/{a}/?src=curio' for a in ('logicubed', 'otc-learn', 'cornerstone')], f'Parent Corner links to our other apps {links}')
     if WEB:
         check(await pg.locator('#pcBuy').count() == 0, 'web: no Ad-free purchase in Parent Corner')
         await pg.evaluate("window.curioNative.receive({ t: 'adFree', value: true })")  # same state as the app path below
